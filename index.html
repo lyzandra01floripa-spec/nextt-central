@@ -2168,9 +2168,17 @@ const dataBR = s => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse()
 .rec-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); }
 .rec-anexos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .rec-anexos .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rec-pop { display: grid; gap: 10px; }
-.rec-pop .rec-lista { display: grid; gap: 10px; max-height: 55vh; overflow: auto; }
-.rec-pop .eyebrow { display: flex; align-items: center; gap: 6px; color: var(--green); }
+.rec-toast { position: fixed; top: 70px; right: max(16px, env(safe-area-inset-right, 0px)); z-index: 70; width: min(340px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 27, 54, .18); padding: 12px 14px; display: grid; gap: 6px; animation: recEntra .25s ease-out; }
+.rec-toast.saindo { opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s; }
+@keyframes recEntra { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rec-toast { animation: none; } .rec-toast.saindo { transition: none; } }
+.rec-toast-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--green); }
+.rec-toast-x { margin-left: auto; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; display: inline-grid; }
+.rec-toast-x:hover { color: var(--ink); }
+.rec-toast-t { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.rec-toast-p { margin: 0; font-size: 13.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.rec-toast-m { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.rec-toast-a { display: flex; gap: 6px; margin-top: 4px; }
 a[href="#adicionar"], [data-act="addForBank"] { display: none !important; }`;
   document.head.appendChild(st);
 }
@@ -2205,24 +2213,29 @@ function renderRecadosMenu() {
   </section>` : '';
 }
 
-let popupRecados = false;
+// Aviso discreto no canto superior direito (não bloqueia a tela).
 function mostrarPopupRecados() {
-  if (popupRecados || S.mustChange || $('#modalRoot .overlay')) return;
+  if (S.mustChange || $('#recToast')) return;
   const vistos = lerVistos();
   const novos = (S.recados || []).filter(r => !vistos.includes(r.id));
   if (!novos.length) return;
-  popupRecados = true;
-  openModal(`<div class="rec-pop">
-    <div class="eyebrow">${svg('bell', 14)} ${novos.length > 1 ? `${novos.length} recados operacionais` : 'Recado operacional'}</div>
-    <div class="rec-lista">${novos.map(r => recadoCard(r, false)).join('')}</div>
-    <div class="modal-foot"><a class="btn" href="#recados" id="recVer">Ver todos os recados</a><button class="btn btn-primary" type="button" id="recOk">Ok, entendi</button></div>
-  </div>`);
-  const fechar = () => { marcarVistos(novos.map(r => r.id)); popupRecados = false; };
-  const mo = new MutationObserver(() => { if (!$('#modalRoot .rec-pop')) { mo.disconnect(); fechar(); } });
-  mo.observe($('#modalRoot'), { childList: true, subtree: true });
-  $('#recOk').onclick = () => closeModal();
-  $('#recVer').onclick = () => closeModal();
-  $('#recOk').focus();
+  const r = novos[0];
+  const resumo = String(r.assunto || '').replace(/\s+/g, ' ').trim();
+  const nAnexos = (r.anexos || []).length;
+  const el = document.createElement('aside');
+  el.id = 'recToast'; el.className = 'rec-toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `
+    <div class="rec-toast-h">${svg('bell', 14)} <span>${novos.length > 1 ? `${novos.length} novos recados` : 'Novo recado'}</span>
+      <button type="button" class="rec-toast-x" aria-label="Fechar aviso">${svg('x', 15)}</button></div>
+    <b class="rec-toast-t">${esc(r.titulo)}</b>
+    <p class="rec-toast-p">${esc(resumo)}</p>
+    ${r.dataMaterial || nAnexos ? `<div class="rec-toast-m">${r.dataMaterial ? `Material de ${esc(dataBR(r.dataMaterial))}` : ''}${r.dataMaterial && nAnexos ? ' · ' : ''}${nAnexos ? `${svg('clip', 12)} ${nAnexos} anexo${nAnexos > 1 ? 's' : ''}` : ''}</div>` : ''}
+    <div class="rec-toast-a"><a class="btn btn-sm btn-primary" href="#recados">Ver recado${novos.length > 1 ? 's' : ''}</a><button type="button" class="btn btn-sm btn-ghost rec-toast-ok">Ok</button></div>`;
+  document.body.appendChild(el);
+  const fechar = () => { marcarVistos(novos.map(x => x.id)); el.classList.add('saindo'); setTimeout(() => el.remove(), 200); };
+  el.querySelector('.rec-toast-x').onclick = fechar;
+  el.querySelector('.rec-toast-ok').onclick = fechar;
+  el.querySelector('a').addEventListener('click', fechar);
 }
 
 function vRecados() {
