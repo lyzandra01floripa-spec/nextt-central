@@ -193,9 +193,9 @@ $('f').addEventListener('submit', async e => {
   $('b').disabled = true;
   try {
     if (etapa === 'email') {
-      // Sem "@": usuário antigo (proprietária). Com "@": só o domínio corporativo.
-      if (login.includes('@') && !ehCorp(login)) throw new Error('Use o seu e-mail corporativo @' + CORP + '.');
-      if (!login.includes('@')) { irPara('senha'); return; }
+      // E-mail fora do domínio corporativo (ex.: o e-mail da proprietária) ou usuário antigo: vai direto para a senha.
+      // Só entra quem já tem cadastro; criar senha no primeiro acesso continua só para @nexttpromotora.com.
+      if (!ehCorp(login)) { irPara('senha'); return; }
       $('b').textContent = 'Verificando…';
       const r = await fetch(CFG.url + '/functions/v1/equipe', { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ op: 'status', email: login }) });
       const j = await r.json().catch(() => ({}));
