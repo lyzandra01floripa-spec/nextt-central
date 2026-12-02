@@ -1306,6 +1306,10 @@ function msgFontes(m) {
 }
 function renderAnswer(m, msgIndex, ctx = 'chat') {
   const a = m.answer, fontes = m.fontes || [];
+  if (a.saudacao) {
+    const isLastS = ctx === 'chat' && +msgIndex === S.chat.msgs.length - 1;
+    return `<div class="ans"><p class="ans-main">${esc(a.resposta)}</p>${isLastS && a.sugestoes?.length ? `<div class="row">${a.sugestoes.map(x => `<button type="button" class="chip chip-btn" data-act="askExample">${esc(x)}</button>`).join('')}</div>` : ''}</div>`;
+  }
   const partial = a.status === 'parcial';
   const num = sid => fontes.find(f => f.sid === sid)?.n;
   const pills = () => '';
@@ -1729,9 +1733,27 @@ function chatHistory() {
   const h = [];
   for (let i = 0; i < S.chat.msgs.length - 1; i++) {
     const u = S.chat.msgs[i], a = S.chat.msgs[i + 1];
-    if (u.role === 'user' && a.role === 'assistant' && a.answer && !a.pending) h.push({ q: u.text, a: (a.answer.resposta + ' ' + a.answer.blocos.map(b => b.itens.map(x => x.texto).join('; ')).join(' | ')).slice(0, 500) });
+    if (u.role === 'user' && a.role === 'assistant' && a.answer && !a.pending && !a.answer.saudacao) h.push({ q: u.text, a: (a.answer.resposta + ' ' + a.answer.blocos.map(b => b.itens.map(x => x.texto).join('; ')).join(' | ')).slice(0, 500) });
   }
   return h.slice(-3);
+}
+/* Saudação / primeiro contato: "oi", "tudo bem?", "olá, bom dia" etc. não viram busca na base. */
+const SAUDACOES = ['tudo bem com voce', 'tudo bem contigo', 'como voce esta', 'como vc esta', 'como vc ta', 'como voce ta', 'como vai voce', 'como vai',
+  'tudo bem', 'tudo bom', 'tudo certo', 'tudo joia', 'td bem', 'td bom', 'tdb', 'bom dia', 'boa tarde', 'boa noite', 'boa madrugada',
+  'ola', 'oi', 'oie', 'oii', 'oiii', 'opa', 'eai', 'e ai', 'hello', 'hey', 'salve', 'blz', 'beleza', 'fala', 'alo',
+  'assistente', 'nextt', 'querida', 'amiga', 'com voce', 'contigo', 'e voce', 'e vc', 'e com voce', 'por ai', 'ai', 'e', 'pra voce', 'para voce'];
+function ehSaudacao(q) {
+  let t = ' ' + norm(q).replace(/[^a-z0-9 ]+/g, ' ').replace(/(.)\1{2,}/g, '$1$1').replace(/\s+/g, ' ').trim() + ' ';
+  if (t.trim().length === 0 || t.trim().length > 60) return false;
+  for (const g of SAUDACOES) t = t.split(' ' + g + ' ').join('  ');
+  for (const g of SAUDACOES) t = t.split(' ' + g + ' ').join('  ');
+  return t.trim() === '';
+}
+function respostaSaudacao(q) {
+  const n = norm(q), h = new Date().getHours();
+  const periodo = /bom dia/.test(n) ? 'Bom dia' : /boa tarde/.test(n) ? 'Boa tarde' : /boa noite/.test(n) ? 'Boa noite' : (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite');
+  const tudo = /tudo|como vai|como voce|como vc|td bem|tdb/.test(n) ? ' Tudo bem por aqui, obrigada por perguntar!' : '';
+  return `Olá, ${periodo.toLowerCase()}!${tudo} Sou a assistente da Central Operacional NEXTT. Me diga o banco e o que você precisa saber (regra, idade, portabilidade, pendência, digitação…) que eu busco nos meus bancos de dados.`;
 }
 async function sendChat() {
   if (S.chat.busy) { S.chat.ctl?.abort(); return; }
@@ -1739,6 +1761,12 @@ async function sendChat() {
   if (!q) return;
   ta.value = ''; ta.style.height = ''; hideChatSug();
   const image = S.chat.image; S.chat.image = null; renderAtt();
+  if (!image && ehSaudacao(q)) {
+    S.chat.msgs.push({ role: 'user', text: q, ts: nowIso() });
+    S.chat.msgs.push({ role: 'assistant', ts: nowIso(), fontes: [], answer: { status: 'saudacao', saudacao: true, resposta: respostaSaudacao(q), blocos: [], porBanco: [], campos: [], divergencias: [], fontes: [], respFontes: [], sugestoes: EXEMPLOS.slice(0, 4) } });
+    renderMsgs(); scrollChatEnd(); $('#chatQ')?.focus(); saveConv();
+    return;
+  }
   const history = chatHistory();
   updateCtx(S.chat.ctx, q); renderCtx();
   S.chat.msgs.push({ role: 'user', text: q, img: !!image, ts: nowIso() });
