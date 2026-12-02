@@ -308,6 +308,14 @@ details[open] > summary { margin-bottom: 8px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: var(--bg); padding: 5px 10px; font-size: 13px; cursor: pointer; }
 .seg button.sel { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.att-thumb { position: relative; display: inline-block; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
+.att-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.att-thumb button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+#attBox, #dgAtt { display: flex; flex-wrap: wrap; gap: 6px; }
+#attBox:empty, #dgAtt:empty { display: none; }
+.q-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.q-thumbs img { max-width: 180px; max-height: 140px; border-radius: 8px; display: block; background: #fff; }
+.drag-on .composer-box { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .att { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; background: var(--surface-2); padding: 3px 8px; border-radius: 8px; }
 
 /* Base: adicionar */
@@ -424,7 +432,7 @@ details[open] > summary { margin-bottom: 8px; }
   </div>
 </div>
 <div id="modalRoot"></div>
-<input type="file" id="chatFile" hidden>
+<input type="file" id="chatFile" hidden multiple accept="image/*,.pdf,application/pdf,.txt,.csv,.md,text/plain">
 
 <script>
 (() => {
@@ -511,7 +519,7 @@ const S = {
   docs: new Map(), trats: new Map(), convs: [], favs: [],
   loaded: { docs: false, trats: false }, slow: false,
   index: null,
-  chat: { convId: null, msgs: [], busy: false, ctl: null, image: null, ctx: { banco: '', convenio: '', operacao: '' } },
+  chat: { convId: null, msgs: [], busy: false, ctl: null, files: [], ctx: { banco: '', convenio: '', operacao: '' } },
   mode: LS.get('mode', 'rapido'),
   pendingFocus: null,
   ingest: null,
@@ -1622,30 +1630,15 @@ function vDigitacao() {
   const ta = $('#dgQ');
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDig(); } });
   ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; });
-  ta.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addDigFiles(fs); } });
+
   $('#dgForm').addEventListener('submit', e => { e.preventDefault(); sendDig(); });
   $('#dgClip').onclick = () => $('#dgFile').click();
-  $('#dgFile').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addDigFiles(fs); };
-  const wrap = $('#digWrap');
-  wrap.addEventListener('dragover', e => { e.preventDefault(); });
-  wrap.addEventListener('drop', e => { e.preventDefault(); addDigFiles([...(e.dataTransfer?.files || [])]); });
+  ligarAnexos({ textarea: ta, area: $('#digWrap'), input: $('#dgFile'), lista: () => DIG.files, render: renderDigAtt });
   ta.focus();
-}
-const DIG_MAX_FILES = 6;
-function addDigFiles(fs) {
-  for (const f of fs) {
-    const n = (f.name || '').toLowerCase();
-    const ok = f.type.startsWith('image/') || f.type === 'application/pdf' || n.endsWith('.pdf') || f.type.startsWith('text/') || /\.(txt|csv|md)$/.test(n);
-    if (!ok) { toast(`"${f.name}" não é suportado. Envie imagem (print), PDF ou texto.`); continue; }
-    if (f.size > 15 * 1024 * 1024) { toast(`"${f.name}" é grande demais (máx. 15 MB).`); continue; }
-    if (DIG.files.length >= DIG_MAX_FILES) { toast(`Máximo de ${DIG_MAX_FILES} anexos por pergunta.`); break; }
-    DIG.files.push(f);
-  }
-  renderDigAtt();
 }
 function renderDigAtt() {
   const b = $('#dgAtt'); if (!b) return;
-  b.innerHTML = DIG.files.map((f, i) => `<span class="att">${svg('clip', 14)} ${esc(f.name || 'print colado')} <button type="button" class="icon-btn" data-dgrm="${i}" aria-label="Remover anexo">${svg('x', 14)}</button></span>`).join('');
+  b.innerHTML = anexosHtml(DIG.files, 'data-dgrm');
   b.querySelectorAll('[data-dgrm]').forEach(x => x.onclick = () => { DIG.files.splice(+x.dataset.dgrm, 1); renderDigAtt(); });
 }
 function setDigBusy() {
@@ -1661,7 +1654,7 @@ function renderDigMsgs() {
     return;
   }
   box.innerHTML = DIG.msgs.map((m, i) => m.role === 'user'
-    ? `<div class="q">${esc(m.text || '')}${m.anexos?.length ? `<span class="img-tag">Anexo: ${esc(m.anexos.join(', '))}</span>` : ''}</div>`
+    ? `<div class="q">${esc(m.text || '')}${bolhaAnexos(m)}</div>`
     : `<div class="bot-row"><img class="bot-av" src="assistente.png" alt="" width="36" height="36"><div class="bot-body">${m.pending ? `<div class="ans is-partial"><div class="thinking-line">${esc(m.step || 'Procurando no roteiro')}…</div></div>` : m.error ? `<div class="note note-warn">${esc(m.error)}</div>` : renderAnswer(m, i, 'dig')}</div></div>`).join('');
 }
 async function arquivoParaDig(f, onStep) {
@@ -1710,23 +1703,19 @@ async function sendDig() {
     renderDigMsgs(); scrollChatEnd(); return;
   }
   const pergunta = q || (files.length ? 'O que aparece neste print/arquivo? Identifique a tela, o campo, o status ou o erro e diga o que significa e o que fazer na digitação.' : '');
-  DIG.msgs.push({ role: 'user', text: q || '(sem texto: analisar o anexo)', anexos: files.map(f => f.name || 'print colado') });
+  DIG.msgs.push({ role: 'user', text: q || '(analisar o anexo)', thumbs: files.filter(f => f.type.startsWith('image/')).map(fileUrl), anexos: files.filter(f => !f.type.startsWith('image/')).map(f => f.name) });
   const pending = { role: 'assistant', pending: true, step: files.length ? 'Lendo o anexo' : 'Procurando no roteiro' };
   DIG.msgs.push(pending);
   DIG.busy = true; DIG.ctl = new AbortController(); setDigBusy();
   renderDigMsgs(); scrollChatEnd();
   const step = t => { pending.step = t; renderDigMsgs(); };
   try {
-    const images = []; let fileText = '';
-    for (const f of files) {
-      const r = await arquivoParaDig(f, step);
-      images.push(...r.imgs); if (r.text) fileText += (fileText ? '\n\n' : '') + r.text;
-    }
+    const { images, fileText } = await processarAnexos(files, step);
     if (images.length && S.limits && !S.limits.images) toast('A leitura de imagens não está disponível agora; vou responder só pelo texto.');
     const ctx = { banco: '', convenio: '', operacao: '' };
     { const bs = detectBancos(q).filter(hasDocs); if (bs.length) ctx.banco = bs[0]; else if (DIG.ultBanco && !files.length) ctx.banco = DIG.ultBanco; }
     { const cv = detectConvenios(q); if (cv.length) ctx.convenio = cv[0]; const op = detectOperacao(q); if (op) ctx.operacao = op; }
-    const r = await runAssistant({ question: pergunta, kind: 'digitacao', ctx, images: images.slice(0, 4), fileText, history: digHistory(), signal: DIG.ctl.signal, onStep: step });
+    const r = await runAssistant({ question: pergunta, kind: 'digitacao', ctx, images, fileText, history: digHistory(), signal: DIG.ctl.signal, onStep: step });
     DIG.msgs[DIG.msgs.indexOf(pending)] = { role: 'assistant', answer: r.answer, fontes: r.fontes };
     { const ab = (S.catalog.bancos || []).find(b => norm(b.nome) === norm(r.answer.banco))?.nome || ctx.banco; if (ab) DIG.ultBanco = ab; }
   } catch (e) {
@@ -1766,7 +1755,7 @@ function vAssistente() {
           <div class="composer-row">
             <div class="composer-opts">
               <span class="seg" role="group" aria-label="Modo"><button type="button" data-act="mode" data-v="rapido" class="${S.mode !== 'detalhado' ? 'sel' : ''}">Rápido</button><button type="button" data-act="mode" data-v="detalhado" class="${S.mode === 'detalhado' ? 'sel' : ''}">Detalhado</button></span>
-              <button class="icon-btn" type="button" data-act="attach" title="Anexar print" aria-label="Anexar print">${svg('clip', 18)}</button>
+              <button class="icon-btn" type="button" data-act="attach" title="Anexar print ou arquivo" aria-label="Anexar print ou arquivo">${svg('clip', 18)}</button><span class="small muted">Print, PDF ou texto · Ctrl+V cola o print</span>
             </div>
             <button class="btn btn-primary" id="sendBtn" type="submit">Enviar</button>
           </div>
@@ -1776,6 +1765,7 @@ function vAssistente() {
     </div>`;
   renderMsgs(); renderAtt(); renderCtx();
   const ta = $('#chatQ');
+  ligarAnexos({ textarea: ta, area: $('.chat-wrap'), input: $('#chatFile'), lista: () => S.chat.files, render: renderAtt });
   hideChatSug = bindLiveSuggest(ta, $('#liveSug'), () => S.chat.ctx);
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
   ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
@@ -1815,7 +1805,7 @@ function renderMsgs() {
     return;
   }
   box.innerHTML = S.chat.msgs.map((m, i) => m.role === 'user'
-    ? `<div class="q">${esc(m.text)}${m.img ? '<span class="img-tag">Print anexado</span>' : ''}</div>`
+    ? `<div class="q">${esc(m.text)}${bolhaAnexos(m)}</div>`
     : `<div class="bot-row"><img class="bot-av" src="assistente.png" alt="" width="36" height="36"><div class="bot-body" ${m.pending ? 'data-pending' : ''}>${m.pending ? renderPending(m) : m.error ? `<div class="note note-warn">${esc(m.error)}</div>` : renderAnswer(m, i)}</div></div>`).join('');
 }
 function patchPending(m) {
@@ -1824,9 +1814,45 @@ function patchPending(m) {
   const nearBottom = window.innerHeight + window.scrollY > document.body.scrollHeight - 220;
   if (nearBottom) scrollChatEnd();
 }
+/* ---- Anexos (prints, PDF, texto) nas conversas: clipe, colar (Ctrl+V) e arrastar ---- */
+const ANEXO_MAX = 6;
+const fileUrl = f => f._url || (f._url = URL.createObjectURL(f));
+function addAnexos(lista, fs) {
+  for (const f of fs) {
+    const n = (f.name || '').toLowerCase();
+    const ok = f.type.startsWith('image/') || f.type === 'application/pdf' || n.endsWith('.pdf') || f.type.startsWith('text/') || /\.(txt|csv|md)$/.test(n);
+    if (!ok) { toast(`"${f.name}" não é suportado. Envie print (imagem), PDF ou texto.`); continue; }
+    if (f.size > 15 * 1024 * 1024) { toast(`"${f.name}" é grande demais (máx. 15 MB).`); continue; }
+    if (lista.length >= ANEXO_MAX) { toast(`Máximo de ${ANEXO_MAX} anexos por pergunta.`); break; }
+    if (!f.name || f.name === 'image.png') try { Object.defineProperty(f, 'name', { value: 'print-' + (lista.length + 1) + '.png' }); } catch {}
+    lista.push(f);
+  }
+}
+function anexosHtml(lista, attr) {
+  return lista.map((f, i) => f.type.startsWith('image/')
+    ? `<span class="att-thumb"><img src="${fileUrl(f)}" alt="${esc(f.name || 'print')}"><button type="button" ${attr}="${i}" aria-label="Remover anexo">${svg('x', 12)}</button></span>`
+    : `<span class="att">${svg('clip', 14)} ${esc(f.name || 'arquivo')} <button type="button" class="icon-btn" ${attr}="${i}" aria-label="Remover anexo">${svg('x', 14)}</button></span>`).join('');
+}
+const bolhaAnexos = m => (m.thumbs?.length ? `<span class="q-thumbs">${m.thumbs.map(u => `<img src="${u}" alt="print">`).join('')}</span>` : '') + (m.anexos?.length ? `<span class="img-tag">Anexo: ${esc(m.anexos.join(', '))}</span>` : m.img && !m.thumbs?.length ? '<span class="img-tag">Print anexado</span>' : '');
+function ligarAnexos({ textarea, area, input, lista, render }) {
+  textarea?.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addAnexos(lista(), fs); render(); } });
+  area?.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-on'); });
+  area?.addEventListener('dragleave', e => { if (!area.contains(e.relatedTarget)) area.classList.remove('drag-on'); });
+  area?.addEventListener('drop', e => { e.preventDefault(); area.classList.remove('drag-on'); addAnexos(lista(), [...(e.dataTransfer?.files || [])]); render(); });
+  if (input) input.onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addAnexos(lista(), fs); render(); };
+}
+async function processarAnexos(files, step) {
+  const images = []; let fileText = '';
+  for (const f of files) {
+    const r = await arquivoParaDig(f, step);
+    images.push(...r.imgs); if (r.text) fileText += (fileText ? '\n\n' : '') + r.text;
+  }
+  return { images: images.slice(0, 4), fileText };
+}
 function renderAtt() {
   const b = $('#attBox'); if (!b) return;
-  b.innerHTML = S.chat.image ? `<span class="att">${svg('clip', 14)} ${esc(S.chat.image.name || 'print')} <button type="button" class="icon-btn" data-act="rmAttach" aria-label="Remover anexo">${svg('x', 14)}</button></span>` : '';
+  b.innerHTML = anexosHtml(S.chat.files, 'data-chrm');
+  b.querySelectorAll('[data-chrm]').forEach(x => x.onclick = () => { S.chat.files.splice(+x.dataset.chrm, 1); renderAtt(); });
 }
 function setBusyUI() { const b = $('#sendBtn'); if (b) { b.textContent = S.chat.busy ? 'Parar' : 'Enviar'; b.classList.toggle('btn-primary', !S.chat.busy); } }
 function scrollChatEnd() { requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight })); }
@@ -1877,11 +1903,13 @@ function respostaSaudacao(q) {
 }
 async function sendChat() {
   if (S.chat.busy) { S.chat.ctl?.abort(); return; }
-  const ta = $('#chatQ'); const q = ta.value.trim();
-  if (!q) return;
+  const ta = $('#chatQ'); const q0 = ta.value.trim();
+  const files = S.chat.files.slice();
+  if (!q0 && !files.length) return;
+  const q = q0 || 'O que aparece neste print/arquivo? Identifique o banco, a tela, o status, o código ou o erro e diga o que significa e o que fazer.';
   ta.value = ''; ta.style.height = ''; hideChatSug();
-  const image = S.chat.image; S.chat.image = null; renderAtt();
-  if (!image && ehSaudacao(q)) {
+  S.chat.files = []; renderAtt();
+  if (!files.length && ehSaudacao(q)) {
     S.chat.msgs.push({ role: 'user', text: q, ts: nowIso() });
     S.chat.msgs.push({ role: 'assistant', ts: nowIso(), fontes: [], answer: { status: 'saudacao', saudacao: true, resposta: respostaSaudacao(q), blocos: [], porBanco: [], campos: [], divergencias: [], fontes: [], respFontes: [], sugestoes: EXEMPLOS.slice(0, 4) } });
     renderMsgs(); scrollChatEnd(); $('#chatQ')?.focus(); saveConv();
@@ -1889,13 +1917,14 @@ async function sendChat() {
   }
   const history = chatHistory();
   updateCtx(S.chat.ctx, q); renderCtx();
-  S.chat.msgs.push({ role: 'user', text: q, img: !!image, ts: nowIso() });
+  S.chat.msgs.push({ role: 'user', text: q0 || '(analisar o anexo)', img: files.length > 0, thumbs: files.filter(f => f.type.startsWith('image/')).map(fileUrl), anexos: files.filter(f => !f.type.startsWith('image/')).map(f => f.name), ts: nowIso() });
   const pending = { role: 'assistant', pending: true, hits: null, answer: null, fontes: [] };
   S.chat.msgs.push(pending);
   S.chat.busy = true; S.chat.ctl = new AbortController();
   renderMsgs(); setBusyUI(); scrollChatEnd();
   try {
-    const r = await runAssistant({ question: q, ctx: { ...S.chat.ctx }, image, history, signal: S.chat.ctl.signal,
+    const { images, fileText } = files.length ? await processarAnexos(files, t => { pending.step = t; patchPending(pending); }) : { images: [], fileText: '' };
+    const r = await runAssistant({ question: q, ctx: { ...S.chat.ctx }, images, fileText, history, signal: S.chat.ctl.signal,
       onHits: (hits, rq) => { pending.hits = hits.slice(0, 1); pending.rq = rq; patchPending(pending); },
       onPartial: (a, f) => { pending.answer = a; pending.fontes = f; patchPending(pending); },
       onStep: t => { pending.step = t; patchPending(pending); } });
@@ -2867,12 +2896,12 @@ const ACT = {
   goSrc: el => { const f = msgFontes(el.dataset.m).find(x => x.n === +el.dataset.n); if (f) openSourceModal(f); },
   openHit: el => { const h = liveHits.get(el.dataset.key); if (h) openSourceModal(sourceFromItem(h.it, ''), h.q); },
   ctxRm: el => { S.chat.ctx[el.dataset.k] = ''; renderCtx(); },
-  newChat: () => { if (S.chat.busy) S.chat.ctl?.abort(); S.chat = { ...S.chat, convId: null, msgs: [], busy: false, image: null, ctx: { banco: '', convenio: '', operacao: '' } }; if (location.hash === '#assistente') vAssistente(); else location.hash = 'assistente'; },
+  newChat: () => { if (S.chat.busy) S.chat.ctl?.abort(); S.chat = { ...S.chat, convId: null, msgs: [], busy: false, files: [], ctx: { banco: '', convenio: '', operacao: '' } }; if (location.hash === '#assistente') vAssistente(); else location.hash = 'assistente'; },
   openConv: el => { const c = S.convs.find(x => x.id === el.dataset.id); if (!c) return; S.chat.convId = c.id; S.chat.msgs = structuredClone(c.mensagens || []); S.chat.ctx = { banco: '', convenio: '', operacao: '', ...(c.ctx || {}) }; if (location.hash === '#assistente') vAssistente(); },
   delConv: el => confirmModal('Excluir esta conversa do histórico?', 'Excluir', () => write(() => userCol('conversas').doc(el.dataset.id).delete(), 'Conversa excluída').then(() => { if (S.chat.convId === el.dataset.id) { S.chat.convId = null; S.chat.msgs = []; } })),
   mode: el => { S.mode = el.dataset.v; LS.set('mode', S.mode); $$('.seg button').forEach(b => b.classList.toggle('sel', b.dataset.v === S.mode)); },
-  attach: () => { if (S.limits && !S.limits.images) return toast('Esta visualização não aceita imagens.'); const fi = $('#chatFile'); fi.accept = (S.limits?.images?.mediaTypes || ['image/png', 'image/jpeg']).join(','); fi.click(); },
-  rmAttach: () => { S.chat.image = null; renderAtt(); },
+  attach: () => $('#chatFile').click(),
+  rmAttach: () => { S.chat.files = []; renderAtt(); },
   favAnswer: async el => {
     if (!S.uid) return toast('Favoritos exigem estar conectado.');
     const i = +el.dataset.m; const m = S.chat.msgs[i]; const ref = `${S.chat.convId}:${i}`;
@@ -2947,7 +2976,7 @@ $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 $('#closeSide').onclick = closeSide;
 $('#scrim').onclick = closeSide;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open')) closeSide(); });
-$('#chatFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (!f.type.startsWith('image/')) return toast('Envie uma imagem (print).'); S.chat.image = f; renderAtt(); });
+
 const topq = $('#topq');
 let tqT;
 topq.addEventListener('input', () => { clearTimeout(tqT); tqT = setTimeout(() => {
