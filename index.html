@@ -559,19 +559,46 @@ function detectList(q, list) {
   }
   return out;
 }
-const detectBancos = q => detectList(q, S.catalog.bancos || []);
+// Bancos do catálogo + bancos que só aparecem nos documentos (ex.: Quali, Happy Consig), reconhecidos pelo nome ou pela 1ª palavra.
+function bancosConhecidos() {
+  const cat = S.catalog.bancos || [];
+  const ja = new Set(cat.map(b => norm(b.nome)));
+  const extra = [...new Set([...S.docs.values()].map(d => d.banco).filter(Boolean))].filter(n => !ja.has(norm(n)));
+  const primeira = n => norm(n).replace(/^banco\s+/, '').split(/[^a-z0-9+]+/)[0];
+  return [...cat, ...extra.map(n => ({ nome: n, aliases: primeira(n).length >= 4 ? [primeira(n)] : [] }))];
+}
+const detectBancos = q => detectList(q, bancosConhecidos());
 const detectConvenios = q => detectList(q, S.catalog.convenios || []);
 const convTipo = nome => (S.catalog.convenios || []).find(c => c.nome === nome)?.tipo || '';
 
+/* Informação suspensa não vale como regra: separa as linhas suspensas do resto do trecho.
+   Linhas de código de retorno ("Código IB: Benefício suspenso...") são definições, não suspensões, e ficam. */
+const RE_SUSP = /suspens|descontinuad|desativad/i;
+function separarSuspensos(secao, texto) {
+  const linhas = String(texto || '').split('\n');
+  if (RE_SUSP.test(secao || '') || /est[ãa]o marcad[ao]s como suspens/i.test(texto || '')) return { valido: '', susp: linhas.filter(l => l.trim()).join('\n'), todo: true };
+  const ok = [], susp = [];
+  for (const l of linhas) (RE_SUSP.test(l) && !/^\s*c[óo]digo\b/i.test(l) ? susp : ok).push(l);
+  const valido = ok.join('\n').trim();
+  // Sobrou só o cabeçalho de uma tabela? Então o trecho inteiro está suspenso.
+  const resto = ok.filter(l => l.trim());
+  // Sobrou só o cabeçalho de uma tabela, ou só a pergunta de um "pergunta frequente"? Então o trecho inteiro está suspenso.
+  const todo = !!susp.length && (!valido || (resto.length <= 1 && valido.includes('|')) || resto.every(l => /\?\s*$/.test(l)));
+  return { valido: todo ? '' : valido, susp: susp.filter(l => l.trim()).join('\n'), todo };
+}
 function buildIndex() {
   const items = [];
   for (const [id, d] of S.docs) {
     if (d.status === 'substituido' || d.status === 'arquivado') continue;
-    (d.trechos || []).forEach((t, i) => items.push({
-      kind: 'T', key: `T:${id}:${i}`, docId: id, idx: i, banco: d.banco || '', convenio: d.convenio || '',
-      operacoes: (t.operacoes && t.operacoes.length ? t.operacoes : d.operacoes) || [], categorias: t.categorias || [],
-      secao: t.secao || '', texto: t.texto || '', docTitulo: d.titulo || '', data: d.atualizadoEm || '', tipo: d.tipo || '',
-    }));
+    (d.trechos || []).forEach((t, i) => {
+      const sp = separarSuspensos(t.secao, t.texto);
+      items.push({
+        kind: 'T', key: `T:${id}:${i}`, docId: id, idx: i, banco: d.banco || '', convenio: d.convenio || '',
+        operacoes: (t.operacoes && t.operacoes.length ? t.operacoes : d.operacoes) || [], categorias: t.categorias || [],
+        secao: t.secao || '', texto: sp.todo ? sp.susp : sp.valido, susp: sp.todo ? '' : sp.susp, suspenso: sp.todo,
+        docTitulo: d.titulo || '', data: d.atualizadoEm || '', tipo: d.tipo || '',
+      });
+    });
   }
   for (const [id, t] of S.trats) {
     items.push({
@@ -619,6 +646,7 @@ function search(q, opt = {}) {
   for (const it of ix.items) {
     if (opt.kinds && !opt.kinds.includes(it.kind)) continue;
     if (opt.docId && it.docId !== opt.docId) continue;
+    if (it.suspenso && !opt.suspensos) continue;
     let score = 0; const covered = new Set();
     for (const x of tm) {
       let best = 0;
@@ -713,10 +741,11 @@ const NOT_FOUND = 'Não encontrei essa informação na base cadastrada. É neces
 
 function sourceFromItem(it, sid) {
   return { sid, kind: it.kind, docId: it.docId || null, idx: it.idx ?? null, tratId: it.tratId || null, banco: it.banco, convenio: it.convenio,
-    operacoes: it.operacoes, docTitulo: it.docTitulo, secao: it.secao, data: it.data, tipo: it.tipo, texto: it.texto.slice(0, 2400) };
+    operacoes: it.operacoes, docTitulo: it.docTitulo, secao: it.secao, data: it.data, tipo: it.tipo, texto: it.texto.slice(0, 2400),
+    suspenso: !!it.suspenso, susp: (it.susp || '').slice(0, 800) };
 }
 function sourcesBlock(list) {
-  return list.map(s => `[${s.sid}] ${s.kind === 'C' ? 'TRATATIVA' : 'TRECHO DE DOCUMENTO'} | Banco: ${s.banco || '-'} | Convênio: ${s.convenio || '-'} | Operações: ${(s.operacoes || []).join(', ') || 'geral'} | Documento: ${s.docTitulo} (${s.tipo || '-'}) | Seção: ${s.secao} | Atualizado: ${fmtDate(s.data) || 'sem data'}\n${s.texto}`).join('\n\n---\n\n');
+  return list.map(s => `[${s.sid}] ${s.suspenso ? 'TRECHO SUSPENSO (NÃO ESTÁ VALENDO)' : s.kind === 'C' ? 'TRATATIVA' : 'TRECHO DE DOCUMENTO'} | Banco: ${s.banco || '-'} | Convênio: ${s.convenio || '-'} | Operações: ${(s.operacoes || []).join(', ') || 'geral'} | Documento: ${s.docTitulo} (${s.tipo || '-'}) | Seção: ${s.secao} | Atualizado: ${fmtDate(s.data) || 'sem data'}\n${s.texto}${s.susp ? `\nSUSPENSO NO MATERIAL (não está valendo):\n${s.susp}` : ''}`).join('\n\n---\n\n');
 }
 
 /* ---- Formato de resposta em linhas (permite mostrar a resposta enquanto é escrita) ---- */
@@ -816,15 +845,19 @@ function buildPrompt({ question, kind, ctx, sources, history, imgText, detailed,
   const ctxTxt = [ctx.banco, ctx.convenio, ctx.operacao].filter(Boolean).join(' · ');
   const dig = kind === 'digitacao' ? `\nO USUÁRIO ESTÁ DIGITANDO UMA PROPOSTA e quer saber o que colocar em um campo ou opção do sistema (Front360, Função, FrontCredit, Meu Mercantil etc.). Para cada campo/opção perguntado use uma linha CAMPO com o nome exato como aparece na tela e o valor/opção exato do roteiro (código, regra, formato, exemplo). Se o valor muda por convênio e o convênio não foi informado, use uma linha CAMPO por convênio, ex.: 'Empregador (INSS) | 033101 INSS PORT'. Se a pergunta for sobre a sequência de telas, use PASSO. Se o campo não aparece nas fontes, diga que não consta no roteiro (STATUS: nao_localizada).\n` : '';
   const trat = kind === 'tratativa' ? `\nESTA É UMA SITUAÇÃO REAL (tratativa): compare com as tratativas [C#] parecidas e os roteiros [T#] do banco; diga se existe orientação para o caso e se ela está confirmada em roteiro, registrada em tratativa ou é só interpretação. Pode usar até 6 PASSO.\n` : '';
-  return `Você é a assistente operacional da NEXTT, promotora de crédito consignado. Funcione como uma busca inteligente: encontre a informação nas FONTES e responda direto.
+  return `Você é a assistente operacional da NEXTT, promotora de crédito consignado. A equipe pergunta do jeito que fala no dia a dia, sem termos técnicos e às vezes com erros de digitação ("porta 92?", "qual banco pega invalidez", "c6 faz refin?"). Entenda a intenção, procure a resposta nas FONTES e responda como numa conversa: direto ao ponto, com palavras simples.
 
 REGRAS
+- Entenda a pergunta: "benefício 92" ou "espécie 92" é a espécie do INSS; "porta"/"portar" = portabilidade; "refin" = refinanciamento; "novo" = contrato novo / margem livre; "pega"/"aceita"/"faz"/"trabalha com" = o banco aceita aquilo.
 - Use SOMENTE as fontes numeradas ([T#] = roteiro/documento, [C#] = tratativa registrada). Nunca invente regra, valor, prazo, código, banco aceito ou procedimento.
+- SÓ INFORMAÇÃO VÁLIDA: o que está marcado como "SUSPENSO NO MATERIAL" ou "TRECHO SUSPENSO" NÃO está valendo. Nunca apresente isso como opção. Para a pergunta "qual banco faz X?", banco com X suspenso conta como banco que NÃO faz e fica de fora. Só fale da suspensão se a pessoa perguntar diretamente daquele banco (ex.: "o Ágil aceita invalidez?" → "Não, no Ágil está suspenso no momento.").
+- Responda exatamente o que foi perguntado. Não traga regras de outros assuntos, de outros convênios ou de outras operações que não foram pedidas, mesmo que estejam na mesma fonte.
+- Escreva com as suas palavras, em frases curtas e naturais. Não copie tabelas, cabeçalhos ou listas de códigos; traga só o dado que responde (ex.: "Sim, o Paraná porta espécie 92, desde que..." em vez de colar a linha da tabela).
 - No fim de cada linha cite a fonte, ex.: [T2]. Linha sem fonte só se for dedução direta sua das fontes, marcada com (interpretação).
 - Prioridade: regra específica do roteiro do banco > outros trechos do roteiro > tratativa > interpretação. Se houver uma resposta clara, dê só ela; não liste alternativas.
+- Se duas fontes do mesmo banco divergem, prefira a de data de atualização mais recente; use DIVERGENCIA só se as datas forem iguais ou ausentes.
 - Não misture bancos. Quando a resposta envolver MAIS DE UM banco (ex.: "quais bancos fazem...", ou a pergunta não diz o banco e as fontes são de bancos diferentes), separe por banco usando uma linha BANCO para cada um, e use RESPOSTA só para um resumo curto (ex.: "2 bancos fazem: iCred e Mercantil."). Nunca junte bancos diferentes na mesma linha.
-- Pergunta do tipo "faz X?", "aceita X?", "permite X?", "qual banco faz/aceita/permite X?": responda SOMENTE com os bancos que FAZEM/ACEITAM/PERMITEM (uma linha BANCO para cada banco que faz). NÃO liste bancos que não fazem, nem bancos sem informação sobre o assunto. O resumo em RESPOSTA cita só quem faz (ex.: "2 bancos fazem: iCred e Mercantil."). Se nenhum banco da base faz, responda numa linha só: "Nenhum banco da base faz isso." citando a fonte, ou STATUS: nao_localizada se não houver informação.
-- Se duas fontes divergem no mesmo ponto, use DIVERGENCIA e não escolha.
+- Pergunta do tipo "faz X?", "aceita X?", "permite X?", "qual banco faz/aceita/permite X?": responda SOMENTE com os bancos que FAZEM/ACEITAM/PERMITEM hoje (uma linha BANCO para cada banco que faz). NÃO liste bancos que não fazem, que estão com isso suspenso, nem bancos sem informação sobre o assunto. O resumo em RESPOSTA cita só quem faz (ex.: "2 bancos fazem: iCred e Mercantil."). Se nenhum banco da base faz, responda numa linha só: "Nenhum banco da base faz isso hoje." citando a fonte, ou STATUS: nao_localizada se não houver informação.
 - Se as fontes não respondem a pergunta, escreva apenas: STATUS: nao_localizada
 - Sem introdução, sem repetir a pergunta, sem cortesia, sem markdown. Pergunta simples = só RESPOSTA e STATUS.${trat}${dig}
 ${semMaterial ? `- O banco ${semMaterial} NÃO tem material na base. Fontes de outros bancos não valem para ele: responda STATUS: nao_localizada, a menos que ${semMaterial} apareça apenas como banco de origem/pagamento dentro das regras de outro banco.\n` : ''}
@@ -901,21 +934,51 @@ function linhasSemIA(it, q, max) {
   const first = lines.findIndex((l, i) => headerOf(i) !== i);
   return [fmt(first < 0 ? 0 : first)];
 }
-function respostaSemIA(question, hitsT, hitsC, srcMap, semMaterial) {
+const VERBOS_GENERICOS = new Set(['faz', 'fazem', 'aceita', 'aceito', 'aceitam', 'permite', 'permitido', 'pode', 'podem', 'opera', 'tem', 'trabalha', 'atende', 'consigo', 'consegue', 'banco', 'bancos'].map(stem));
+function cobertura(linha, termos) {
+  const lt = toks(linha); const cob = new Set();
+  for (const x of termos) if (lt.some(v => v === x.t || (x.t.length >= 4 && v.startsWith(x.t)))) cob.add(x.base);
+  return cob.size;
+}
+function suspensoNoBanco(question, banco, hitsT) {
+  const nomes = new Set(toks(banco + ' ' + ((S.catalog.bancos || []).find(b => b.nome === banco)?.aliases || []).join(' ')));
+  const termos = queryTerms(question).terms.filter(x => !VERBOS_GENERICOS.has(x.base) && !nomes.has(x.base));
+  if (!termos.length) return null;
+  let valido = 0;
+  for (const h of hitsT.slice(0, 4)) for (const l of h.it.texto.split('\n')) valido = Math.max(valido, cobertura(l, termos));
+  let melhor = null;
+  for (const it of S.index?.items || []) {
+    if (it.banco !== banco || it.kind !== 'T') continue;
+    for (const l of String(it.suspenso ? it.texto : it.susp || '').split('\n')) {
+      if (!RE_SUSP.test(l)) continue;
+      const c = cobertura(l, termos);
+      if (c && (!melhor || c > melhor.c)) melhor = { c, linha: l.trim().replace(/^[-•]\s*/, ''), it };
+    }
+  }
+  if (!melhor || melhor.c < valido) return null;
+  melhor.linha = melhor.linha.replace(/^\(?marcad[oa] como suspens[oa]\)?\s*/i, '').replace(/^\(parte marcada como suspenso[^)]*\)\s*/i, '');
+  melhor.empate = melhor.c === valido; // empate: mostra a resposta normal com um aviso do que está suspenso
+  return melhor;
+}
+function respostaSemIA(question, hitsT, hitsC, srcMap, semMaterial, hitsS = []) {
   const sidOf = it => [...srcMap.entries()].find(([, s]) => s.key === it.key)?.[0];
   const clean = s => String(s).replace(/\s+/g, ' ').replace(/\[/g, '(').replace(/\]/g, ')').trim().slice(0, 340);
   const qt = queryTerms(question).terms.map(x => x.t);
   const fala = h => { if (!qt.length) return true; const tk = toks(h.it.texto + ' ' + h.it.secao + ' ' + (h.it.banco || '')); return qt.some(t => tk.some(v => v === t || (t.length >= 4 && v.startsWith(t)))); };
-  hitsT = hitsT.filter(fala); hitsC = hitsC.filter(fala);
-  if (semMaterial || (!hitsT.length && !hitsC.length)) return 'STATUS: nao_localizada';
+  hitsT = hitsT.filter(fala); hitsC = hitsC.filter(fala); hitsS = hitsS.filter(fala);
+  if (semMaterial) return 'STATUS: nao_localizada';
+  if (!hitsT.length && !hitsC.length) return hitsS.length ? `RESPOSTA: No ${hitsS[0].it.banco}, isso está suspenso no momento. [${sidOf(hitsS[0].it)}]` : 'STATUS: nao_localizada';
+  // "Qual banco faz/aceita X?": tira os bancos cujo trecho encontrado diz que não faz.
+  const nega = h => /\bn[ãa]o (faz|fazem|aceita|aceitam|porta|portam|opera|atende|permite|trabalha|libera)\b|impedid|vedad|proibid/i.test(linhasSemIA(h.it, question, 2).join(' '));
+  if (isQuemFaz(question)) { const pos = hitsT.filter(h => !nega(h)); if (pos.length) hitsT = pos; }
   const top = hitsT[0]?.score || 0;
   const porBanco = new Map();
-  for (const h of hitsT.filter(h => h.score >= top * 0.45)) {
+  for (const h of hitsT.filter(h => h.score >= top * 0.6)) {
     const b = h.it.banco || 'Geral';
     if (!porBanco.has(b)) porBanco.set(b, []);
     if (porBanco.get(b).length < 2) porBanco.get(b).push(h);
   }
-  const out = [], bancos = [...porBanco.keys()].slice(0, 6);
+  const out = [], bancos = [...porBanco.keys()].slice(0, 5);
   if (bancos.length > 1) for (const b of bancos) { const h = porBanco.get(b)[0]; out.push(`BANCO: ${b} | ${clean(linhasSemIA(h.it, question, 2).join(' · '))} [${sidOf(h.it)}]`); }
   else if (bancos.length === 1) {
     const [h, h2] = porBanco.get(bancos[0]);
@@ -950,6 +1013,8 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
       .map(h => ({ ...h, score: h.score * (h.it.categorias.includes('Digitação') ? 1.6 : 1) })).sort((a, b) => b.score - a.score).slice(0, 10);
   }
   const hitsC = search(rq, { banco: filterBank, kinds: ['C'], limit: kind === 'tratativa' ? 6 : 3 });
+  // Trechos inteiramente suspensos: só entram quando a pergunta é sobre um banco específico (para poder dizer "está suspenso").
+  const hitsS = filterBank ? search(rq, { banco: filterBank, kinds: ['T'], suspensos: true, limit: 10 }).filter(h => h.it.suspenso).slice(0, 3) : [];
   if (semMaterial) { onHits?.([], rq); onStep?.(`Não há material do ${semMaterial} na base. Conferindo`); }
   else onHits?.([...hitsT, ...hitsC].sort((a, b) => b.score - a.score), rq);
   const srcMap = new Map(); let tn = 0, cn = 0;
@@ -959,11 +1024,26 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
     const sid = it.kind === 'C' ? 'C' + (++cn) : 'T' + (++tn);
     const s = sourceFromItem(it, sid); s.key = it.key; s.texto = s.texto.slice(0, maxLen); srcMap.set(sid, s); return s;
   };
-  hitsT.forEach(h => add(h.it)); hitsC.forEach(h => add(h.it));
+  hitsT.forEach(h => add(h.it)); hitsC.forEach(h => add(h.it)); hitsS.forEach(h => add(h.it));
   const key = image ? null : [kind, S.mode, norm(question), filterBank, semMaterial, ctx.convenio, ctx.operacao, norm(prevQ), dataVer()].join('|');
   if (key) { const c = cacheGet(key); if (c) return { ...c, cached: true }; }
   const numbered = (a) => a.fontes.map((sid, i) => ({ ...srcMap.get(sid), n: i + 1 }));
-  if (!S.sample) { const answer = buildAnswer(respostaSemIA(question, hitsT, hitsC, srcMap, semMaterial), srcMap, true, question); if (answer.status !== 'nao_localizada') answer.status = 'busca'; return { answer, fontes: numbered(answer), imgText: '' }; }
+  if (!S.sample && filterBank) {
+    // Pergunta sobre um banco: se o assunto perguntado bate mais com uma linha suspensa do que com as regras válidas, responde que está suspenso.
+    const sp = suspensoNoBanco(question, filterBank, hitsT);
+    if (sp && sp.empate) {
+      const src = add(sp.it) || [...srcMap.values()].find(x => x.key === sp.it.key);
+      const txt = respostaSemIA(question, hitsT, hitsC, srcMap, semMaterial, hitsS) + `\nATENCAO: Suspenso no momento: ${sp.linha.replace(/[\[\]]/g, '').slice(0, 300)} [${src.sid}]`;
+      const answer = buildAnswer(txt, srcMap, true, question);
+      if (answer.status !== 'nao_localizada') answer.status = 'busca'; return { answer, fontes: numbered(answer), imgText: '' };
+    }
+    if (sp) {
+      const src = add(sp.it) || [...srcMap.values()].find(x => x.key === sp.it.key);
+      const answer = buildAnswer(`RESPOSTA: No ${filterBank}, isso está suspenso no momento. [${src.sid}]\nREGRA: ${sp.linha.replace(/[\[\]]/g, '').slice(0, 300)} [${src.sid}]`, srcMap, true, question);
+      answer.status = 'busca'; return { answer, fontes: numbered(answer), imgText: '' };
+    }
+  }
+  if (!S.sample) { const answer = buildAnswer(respostaSemIA(question, hitsT, hitsC, srcMap, semMaterial, hitsS), srcMap, true, question); if (answer.status !== 'nao_localizada') answer.status = 'busca'; return { answer, fontes: numbered(answer), imgText: '' }; }
   const prompt = buildPrompt({ question, kind, ctx, sources: [...srcMap.values()], history, imgText, detailed, semMaterial });
   const opts = { signal, modelTier: detailed ? 'default' : 'quick', onText: ({ text }) => { if (onPartial) { const a = buildAnswer(text, srcMap, false, question); onPartial(a, numbered(a)); } } };
   if (detailed && lim?.tools) {
