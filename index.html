@@ -741,9 +741,9 @@ async function saveCatalog(cat) { return write(() => S.db.doc('config/catalogo')
 /* =========================================================
    Assistente: busca + Claude com fontes verificadas
    ========================================================= */
-const STATUS_LABEL = { busca: 'Encontrado na base', confirmada: 'Confirmado em roteiro', tratativa: 'Registrado em tratativa', interpretacao: 'Interpretação da assistente', nao_localizada: 'Não localizado na base', divergente: 'Divergência entre fontes' };
+const STATUS_LABEL = { busca: 'Encontrado na base', confirmada: 'Confirmado em roteiro', tratativa: 'Registrado em tratativa', interpretacao: 'Interpretação da assistente', nao_localizada: 'Não encontrado nos meus bancos de dados', divergente: 'Divergência entre fontes' };
 const BLOCK_LABEL = { regras: 'Regras aplicáveis', restricoes: 'Restrições', passos: 'Passo a passo', pendencias: 'Pendências para verificar', proximo: 'O que fazer em seguida', atencao: 'Atenção' };
-const NOT_FOUND = 'Não encontrei essa informação na base cadastrada. É necessário consultar o suporte ou confirmar com o banco.';
+const NOT_FOUND = 'Não encontrei essa informação nos meus bancos de dados. Consulte o suporte ou confirme com o banco.';
 
 function sourceFromItem(it, sid) {
   return { sid, kind: it.kind, docId: it.docId || null, idx: it.idx ?? null, tratId: it.tratId || null, banco: it.banco, convenio: it.convenio,
