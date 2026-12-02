@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Entrar · Operacional NEXTT</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root { --bg:#f1f4f9; --surface:#fff; --ink:#101b36; --muted:#5b6782; --line:#dde3ee; --accent:#17306a; --accent-ink:#fff; --green:#2e9b57; --err:#b3261e; --err-bg:#fdecea; --ok-bg:#e6f4ea; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0b1428; --surface:#121e38; --ink:#e8edf7; --muted:#9aa7c2; --line:#24324f; --accent:#5cc485; --accent-ink:#0b1428; --err:#ffb4ab; --err-bg:#3b1715; --ok-bg:#12321f; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: 'IBM Plex Sans', system-ui, sans-serif; }
+body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; }
+.card { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 32px 28px 26px; box-shadow: 0 18px 50px rgba(16,27,54,.12); text-align: center; }
+.logo { width: 112px; height: 112px; border-radius: 50%; display: block; margin: 0 auto 14px; box-shadow: 0 10px 26px rgba(16,27,54,.25); }
+.eyebrow { font: 700 11px Montserrat, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
+h1 { font: 800 26px Montserrat, sans-serif; margin: 6px 0 4px; }
+p.sub { margin: 0 0 22px; color: var(--muted); font-size: 14.5px; }
+form { display: grid; gap: 14px; text-align: left; }
+label { font-size: 13px; font-weight: 600; color: var(--muted); display: block; margin-bottom: 5px; }
+input { width: 100%; font: inherit; font-size: 16px; color: inherit; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+button { font: 600 15px 'IBM Plex Sans', sans-serif; border: 0; border-radius: 10px; padding: 12px; background: var(--accent); color: var(--accent-ink); cursor: pointer; margin-top: 4px; }
+button[disabled] { opacity: .6; cursor: wait; }
+.msg { display: none; border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+.msg.err { display: block; background: var(--err-bg); color: var(--err); }
+.msg.ok { display: block; background: var(--ok-bg); }
+.help { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+.link { background: none; color: var(--muted); padding: 0; font-size: 12.5px; text-decoration: underline; margin-top: 14px; }
+footer { margin-top: 22px; font-size: 12px; color: var(--muted); text-align: center; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="logo" src="logo.png" alt="NEXTT Time Operacional" width="112" height="112">
+  <div class="eyebrow">Central Operacional</div>
+  <h1 id="tt">Bem-vindo(a)!</h1>
+  <p class="sub" id="st">Entre com o usuário e a senha que você recebeu.</p>
+  <form id="f" autocomplete="on">
+    <div><label for="login">Usuário</label><input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div><label for="senha">Senha</label><input id="senha" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="msg" id="err" role="alert"></div>
+    <button id="b" type="submit">Entrar</button>
+  </form>
+  <form id="inst" hidden>
+    <div><label for="iCod">Código de instalação</label><input id="iCod" autocomplete="off" required></div>
+    <div><label for="iNome">Seu nome</label><input id="iNome" autocomplete="name" required></div>
+    <div><label for="iLogin">Usuário que você vai usar</label><input id="iLogin" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div><label for="iSenha">Sua senha (mínimo 8 caracteres)</label><input id="iSenha" type="password" minlength="8" autocomplete="new-password" required></div>
+    <div class="msg" id="iErr" role="alert"></div>
+    <button id="iB" type="submit">Criar acesso da proprietária</button>
+  </form>
+  <p class="help" id="help">Esqueceu a senha? Peça uma nova para a responsável pela NEXTT.</p>
+  <button class="link" id="toInst" type="button">Primeira instalação</button>
+</main>
+<footer>Uso interno NEXTT. Não compartilhe prints ou informações deste sistema.</footer>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const CFG = window.NEXTT_CFG;
+const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'nextt-auth' } });
+const DOM = 'nextt.example.com';
+const emailOf = l => { l = String(l || '').trim().toLowerCase(); return l.includes('@') ? l : l + '@' + DOM; };
+const $ = id => document.getElementById(id);
+const show = (el, t, cls = 'err') => { el.textContent = t; el.className = 'msg ' + cls; };
+if (new URLSearchParams(location.search).get('e') === 'sem_acesso') show($('err'), 'Seu acesso não está liberado. Fale com a responsável pela NEXTT.');
+sb.auth.getSession().then(async ({ data }) => {
+  if (!data.session) return;
+  const { data: m } = await sb.from('membros').select('ativo').eq('user_id', data.session.user.id).maybeSingle();
+  if (m?.ativo) location.href = './';
+});
+async function entrar(email, senha) {
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+  if (error) throw new Error(/invalid|credentials/i.test(error.message) ? 'Usuário ou senha incorretos.' : /banned/i.test(error.message) ? 'Seu acesso não está liberado.' : /rate|many/i.test(error.message) ? 'Muitas tentativas. Aguarde alguns minutos.' : 'Não foi possível entrar. Tente de novo.');
+  const { data: m } = await sb.from('membros').select('ativo, trocar_senha').eq('user_id', data.user.id).maybeSingle();
+  if (!m?.ativo) { await sb.auth.signOut(); throw new Error('Seu acesso não está liberado.'); }
+  await sb.rpc('registrar_login');
+  location.href = m.trocar_senha ? './#senha' : './';
+}
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); $('err').className = 'msg'; $('b').disabled = true; $('b').textContent = 'Entrando…';
+  try { await entrar(emailOf($('login').value), $('senha').value); }
+  catch (x) { show($('err'), x.message); $('b').disabled = false; $('b').textContent = 'Entrar'; }
+});
+$('toInst').addEventListener('click', () => {
+  const inst = !$('inst').hidden;
+  $('inst').hidden = inst; $('f').hidden = !inst; $('help').hidden = !inst;
+  $('tt').textContent = inst ? 'Bem-vindo(a)!' : 'Primeira instalação';
+  $('st').textContent = inst ? 'Entre com o usuário e a senha que você recebeu.' : 'Crie o acesso da proprietária com o código de instalação.';
+  $('toInst').textContent = inst ? 'Primeira instalação' : 'Voltar para entrar';
+});
+$('inst').addEventListener('submit', async e => {
+  e.preventDefault(); $('iErr').className = 'msg'; $('iB').disabled = true;
+  try {
+    const r = await fetch(CFG.url + '/functions/v1/equipe', { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ op: 'primeiro_acesso', codigo: $('iCod').value.trim(), nome: $('iNome').value, login: $('iLogin').value, senha: $('iSenha').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || 'Não foi possível concluir.');
+    await entrar(emailOf($('iLogin').value), $('iSenha').value);
+  } catch (x) { show($('iErr'), x.message); $('iB').disabled = false; }
+});
+</script>
+</body>
+</html>
