@@ -772,7 +772,7 @@ const CITE = /\[\s*([TCtc]\d+)\s*\]/g;
 function splitCites(s, valid) {
   const fontes = [];
   const texto = String(s).replace(CITE, (_, id) => { id = id.toUpperCase(); if (valid(id) && !fontes.includes(id)) fontes.push(id); return ''; })
-    .replace(/\[\s*[TCtc]?\d*\s*$/, '').replace(/\s+([.,;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+    .replace(/\[\s*[TCtc]?\d*\s*$/, '').replace(/\s+([.,;:])/g, '$1').replace(/,+\s*([.;:!?])/g, '$1').replace(/,\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   return { texto, fontes };
 }
 function buildAnswer(text, srcMap, final, question = '') {
@@ -1008,6 +1008,15 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
   let rq = `${question} ${imgText} ${ctx.convenio} ${ctx.operacao}`;
   if (toks(question).length < 6 && prevQ) rq += ' ' + prevQ;
   let hitsT = search(rq, { banco: filterBank, kinds: ['T'], limit: detailed ? 14 : 8 });
+  // "Qual banco faz/aceita X?" sem banco definido: pega os melhores trechos de CADA banco, para nenhum banco válido ficar de fora.
+  if (!filterBank && S.sample && (isQuemFaz(question) || /\b(qual|quais|que)\s+(banco|bancos|op[cç][aã]o|op[cç][oõ]es)\b/.test(norm(question)))) {
+    const porBanco = new Map();
+    for (const h of search(rq, { kinds: ['T'], limit: 80 })) {
+      const b = h.it.banco || 'Geral'; const l = porBanco.get(b) || [];
+      if (l.length < 2) { l.push(h); porBanco.set(b, l); }
+    }
+    hitsT = [...porBanco.values()].slice(0, 10).flat();
+  }
   if (kind === 'digitacao') {
     hitsT = search(rq + ' digitacao cadastro preencher campo', { banco: filterBank, kinds: ['T'], limit: 30 })
       .map(h => ({ ...h, score: h.score * (h.it.categorias.includes('Digitação') ? 1.6 : 1) })).sort((a, b) => b.score - a.score).slice(0, 10);
@@ -1060,7 +1069,15 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
     }];
   } else opts.cache = false;
   if (image && lim?.images) opts.images = [image];
-  const r = await S.sample(prompt, opts);
+  let r;
+  try { r = await S.sample(prompt, opts); }
+  catch (e) {
+    // IA ocupada ou fora do ar (comum no plano gratuito): responde pela busca na base em vez de mostrar erro.
+    if (['cancelled', 'session_expired'].includes(e?.code) || (e?.code === 'rate_limited' && e?.reason === 'usage_limit')) throw e;
+    const answer = buildAnswer(respostaSemIA(question, hitsT, hitsC, srcMap, semMaterial, hitsS), srcMap, true, question);
+    if (answer.status !== 'nao_localizada') answer.status = 'busca';
+    return { answer, fontes: numbered(answer), imgText: '' };
+  }
   const answer = buildAnswer(r.text, srcMap, true, question);
   const res = { answer, fontes: numbered(answer), imgText };
   if (key) cachePut(key, { answer, fontes: res.fontes.map(f => ({ ...f, texto: (f.texto || '').slice(0, 900) })) });
