@@ -546,7 +546,8 @@ const SYN = {
   erro: ['critica', 'falha'], magnetico: ['cartao'], aposentado: ['aposentadoria'], pensao: ['pensionista'], pensionista: ['pensao'],
   depoi: ['apos'], apos: ['depois'], proximo: ['apos', 'depois'], contracheque: ['holerite'], holerite: ['contracheque'],
   novo: ['contrato'], unificar: ['unificacao', 'juncao'], juntar: ['juncao', 'unificar'], juncao: ['unificar'], unificacao: ['unificar', 'juncao'],
-  origem: ['origem'], aceito: ['aceita', 'bloqueado', 'permitido'], aceita: ['permite', 'aceito'], permite: ['aceita', 'permitido'],
+  origem: ['origem'], adianta: ['antecipacao'], adiantar: ['antecipacao'], adiantamento: ['antecipacao'], antecipa: ['antecipacao'], antecipar: ['antecipacao'],
+  encaixa: ['parcela'], encaixe: ['parcela'], encaixar: ['parcela'], saque: ['parcela'], aniversario: ['saque'], vez: ['parcela'], aceito: ['aceita', 'bloqueado', 'permitido'], aceita: ['permite', 'aceito'], permite: ['aceita', 'permitido'],
 };
 const expandSyn = t => (SYN[t] || []).map(stem);
 
@@ -749,11 +750,13 @@ function sourcesBlock(list) {
 }
 
 /* ---- Formato de resposta em linhas (permite mostrar a resposta enquanto é escrita) ---- */
-const LINE_KEYS = { CONTEXTO: 'ctx', BANCO: 'bancos', CAMPO: 'campos', OPCAO: 'campos', RESPOSTA: 'resp', REGRA: 'regras', OBSERVACAO: 'regras', PASSO: 'passos', ATENCAO: 'atencao', DIVERGENCIA: 'div', ESCLARECER: 'esc', SUGESTAO: 'sug', STATUS: 'status', FONTES: 'fontes', FONTE: 'fontes' };
+const LINE_KEYS = { RESPUTA: 'resp', RESPOTA: 'resp', RESPOSTAS: 'resp', RESUMO: 'resp', CONTEXTO: 'ctx', BANCO: 'bancos', CAMPO: 'campos', OPCAO: 'campos', RESPOSTA: 'resp', REGRA: 'regras', OBSERVACAO: 'regras', PASSO: 'passos', ATENCAO: 'atencao', DIVERGENCIA: 'div', ESCLARECER: 'esc', SUGESTAO: 'sug', STATUS: 'status', FONTES: 'fontes', FONTE: 'fontes' };
 function parseLines(text) {
   const out = { ctx: '', bancos: [], campos: [], resp: [], regras: [], passos: [], atencao: [], div: [], esc: '', sug: [], status: '' };
   let last = null;
-  for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
+  // Modelos gratuitos às vezes juntam duas linhas ("... encaixa 1 saque. RESPOSTA: ..."): separa antes de ler.
+  const texto = String(text || '').replace(/\r/g, '').replace(/([^\n])\s+(?=(?:RESPOSTA|RESPUTA|RESPOTA|BANCO|REGRA|ATENCAO|ATENÇÃO|PASSO|STATUS|SUGESTAO|CAMPO|DIVERGENCIA|ESCLARECER)\s*:)/g, '$1\n');
+  for (const raw of texto.split('\n')) {
     const l = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/\*\*/g, '').replace(/^#+\s*/, '').trim();
     if (!l) continue;
     const m = l.match(/^([A-Za-zÀ-ú]+)\s*:\s*(.*)$/);
@@ -768,10 +771,11 @@ function parseLines(text) {
   }
   return out;
 }
-const CITE = /\[\s*([TCtc]\d+)\s*\]/g;
+// Citações: [T2], e também listas como [T1, T3] ou [T1][T3].
+const CITE = /\[\s*([TCtc]\d+(?:\s*[,;e]\s*[TCtc]\d+)*)\s*\]/g;
 function splitCites(s, valid) {
   const fontes = [];
-  const texto = String(s).replace(CITE, (_, id) => { id = id.toUpperCase(); if (valid(id) && !fontes.includes(id)) fontes.push(id); return ''; })
+  const texto = String(s).replace(CITE, (_, ids) => { for (let id of ids.split(/\s*[,;e]\s*/)) { id = id.toUpperCase(); if (valid(id) && !fontes.includes(id)) fontes.push(id); } return ''; })
     .replace(/\[\s*[TCtc]?\d*\s*$/, '').replace(/\s+([.,;:])/g, '$1').replace(/,+\s*([.;:!?])/g, '$1').replace(/,\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   return { texto, fontes };
 }
@@ -825,6 +829,12 @@ function buildAnswer(text, srcMap, final, question = '') {
     const pos = porBanco.filter(b => !neg(b));
     if (pos.length) porBanco.splice(0, porBanco.length, ...pos);
   }
+  // Se o resumo cita só alguns bancos (ex.: "Facta e Novo Saque fazem..."), mostra só esses: os outros não se encaixam.
+  if (a.resposta && porBanco.length > 1) {
+    const nr = norm(a.resposta);
+    const citados = porBanco.filter(b => { const n = norm(b.banco).replace(/^banco\s+/, ''); return nr.includes(n) || nr.includes(n.split(' ')[0]); });
+    if (citados.length && citados.length < porBanco.length && !/\btodos\b/.test(nr)) porBanco.splice(0, porBanco.length, ...citados);
+  }
   if (!a.resposta && porBanco.length) a.resposta = porBanco.length > 1 ? `Resposta por banco (${porBanco.length}):` : '';
   if (!final) { a.status = 'parcial'; return a; }
   const st = norm(p.status).replace(/[^a-z_]/g, '');
@@ -841,7 +851,27 @@ function buildAnswer(text, srcMap, final, question = '') {
 }
 STATUS_LABEL.esclarecer = 'Preciso de um dado';
 
+/* Conferência automática de idade: a IA gratuita erra comparações ("72 cabe em 18 até 80?").
+   Lê nas fontes as faixas "de X até Y anos" / "até Y anos" e diz, banco por banco, se a idade da pergunta cabe. */
+function conferirIdade(question, sources) {
+  const m = norm(question).match(/\b(\d{2})\s*anos\b/); if (!m) return null;
+  const idade = +m[1]; const porBanco = new Map();
+  for (const s of sources) {
+    if (s.kind !== 'T' || s.suspenso || !s.banco || porBanco.has(s.banco)) continue;
+    for (const l of String(s.texto).split('\n')) {
+      const nl = norm(l); if (!/idade/.test(nl)) continue;
+      const f = nl.match(/\bde\s*(\d{2})\s*(?:anos)?\s*(?:ate|a)\s*(\d{2})\s*anos/) || nl.match(/(?:^|\W)ate\s*(\d{2})\s*anos/);
+      if (!f) continue;
+      const min = f.length > 2 ? +f[1] : 0, max = f.length > 2 ? +f[2] : +f[1];
+      porBanco.set(s.banco, { min, max, cabe: idade >= min && idade <= max, sid: s.sid, linha: l.trim().slice(0, 160) });
+      break;
+    }
+  }
+  return porBanco.size ? { idade, porBanco } : null;
+}
 function buildPrompt({ question, kind, ctx, sources, history, imgText, detailed, semMaterial }) {
+  const ci = conferirIdade(question, sources);
+  const conferencia = ci ? `CONFERÊNCIA AUTOMÁTICA DE IDADE (já calculada, confie nela): cliente de ${ci.idade} anos.\n` + [...ci.porBanco].map(([b, v]) => `- ${b}: faixa ${v.min ? v.min + ' a ' : 'até '}${v.max} anos → ${v.cabe ? 'CABE' : 'NÃO CABE'} [${v.sid}]`).join('\n') + `\nResponda só com os bancos marcados CABE (se nenhum, diga que nenhum banco da base atende essa idade).\n\n` : '';
   const ctxTxt = [ctx.banco, ctx.convenio, ctx.operacao].filter(Boolean).join(' · ');
   const dig = kind === 'digitacao' ? `\nO USUÁRIO ESTÁ DIGITANDO UMA PROPOSTA e quer saber o que colocar em um campo ou opção do sistema (Front360, Função, FrontCredit, Meu Mercantil etc.). Para cada campo/opção perguntado use uma linha CAMPO com o nome exato como aparece na tela e o valor/opção exato do roteiro (código, regra, formato, exemplo). Se o valor muda por convênio e o convênio não foi informado, use uma linha CAMPO por convênio, ex.: 'Empregador (INSS) | 033101 INSS PORT'. Se a pergunta for sobre a sequência de telas, use PASSO. Se o campo não aparece nas fontes, diga que não consta no roteiro (STATUS: nao_localizada).\n` : '';
   const trat = kind === 'tratativa' ? `\nESTA É UMA SITUAÇÃO REAL (tratativa): compare com as tratativas [C#] parecidas e os roteiros [T#] do banco; diga se existe orientação para o caso e se ela está confirmada em roteiro, registrada em tratativa ou é só interpretação. Pode usar até 6 PASSO.\n` : '';
@@ -849,6 +879,8 @@ function buildPrompt({ question, kind, ctx, sources, history, imgText, detailed,
 
 REGRAS
 - Entenda a pergunta: "benefício 92" ou "espécie 92" é a espécie do INSS; "porta"/"portar" = portabilidade; "refin" = refinanciamento; "novo" = contrato novo / margem livre; "pega"/"aceita"/"faz"/"trabalha com" = o banco aceita aquilo.
+- FGTS: "adianta FGTS"/"antecipa FGTS" = antecipação do saque-aniversário. Cada saque-aniversário antecipado é uma parcela (um ano). "Encaixa/encaixe/cabe só 1 saque", "só 1 parcela", "só 1 ano" = o cliente tem saldo para antecipar apenas 1 saque, então a pergunta é quais bancos operam com 1 parcela.
+- Perguntas com número (quantidade de saques/parcelas, idade, valor, prazo, anos de benefício): confira BANCO POR BANCO a faixa de cada fonte (ex.: "de 18 até 80 anos" → 72 cabe; "até 69 anos" → 72 não cabe) e escreva uma linha BANCO para cada banco em que o número cabe, com a faixa dele. Só depois escreva o resumo em RESPOSTA. Nunca diga "nenhum banco" sem ter conferido cada fonte. "De 1 a 5" inclui 1. "Até 5 parcelas" também inclui 1, mas se o material não diz o mínimo, diga isso numa frase curta ("o material só fala o máximo"). Mínimo/máximo de valor e idade também contam.
 - Use SOMENTE as fontes numeradas ([T#] = roteiro/documento, [C#] = tratativa registrada). Nunca invente regra, valor, prazo, código, banco aceito ou procedimento.
 - SÓ INFORMAÇÃO VÁLIDA: o que está marcado como "SUSPENSO NO MATERIAL" ou "TRECHO SUSPENSO" NÃO está valendo. Nunca apresente isso como opção. Para a pergunta "qual banco faz X?", banco com X suspenso conta como banco que NÃO faz e fica de fora. Só fale da suspensão se a pessoa perguntar diretamente daquele banco (ex.: "o Ágil aceita invalidez?" → "Não, no Ágil está suspenso no momento.").
 - Responda exatamente o que foi perguntado. Não traga regras de outros assuntos, de outros convênios ou de outras operações que não foram pedidas, mesmo que estejam na mesma fonte.
@@ -874,7 +906,7 @@ ESCLARECER: pergunta curta, só se faltar um dado essencial
 SUGESTAO: próxima pergunta realmente útil   (máx. 2, opcional)
 STATUS: confirmada | tratativa | interpretacao | nao_localizada | divergente
 
-${ctxTxt ? `CONTEXTO ATIVO DA CONVERSA: ${ctxTxt}. Perguntas curtas ou de continuação ("e se tiver 23?", "aceita cartão magnético?") referem-se a esse contexto e à pergunta anterior, mudando só o que foi dito.\n` : ''}${history.length ? 'CONVERSA ANTERIOR:\n' + history.map(h => `P: ${h.q}\nR: ${h.a}`).join('\n') + '\n\n' : ''}${imgText ? `TEXTO LIDO NO PRINT DO USUÁRIO:\n${imgText}\n\n` : ''}FONTES:
+${ctxTxt ? `CONTEXTO ATIVO DA CONVERSA: ${ctxTxt}. Perguntas curtas ou de continuação ("e se tiver 23?", "aceita cartão magnético?") referem-se a esse contexto e à pergunta anterior, mudando só o que foi dito.\n` : ''}${history.length ? 'CONVERSA ANTERIOR:\n' + history.map(h => `P: ${h.q}\nR: ${h.a}`).join('\n') + '\n\n' : ''}${imgText ? `TEXTO LIDO NO PRINT DO USUÁRIO:\n${imgText}\n\n` : ''}${conferencia}FONTES:
 ${sources.length ? sourcesBlock(sources) : '(nenhuma fonte encontrada)'}
 
 PERGUNTA: ${question}`;
@@ -886,7 +918,7 @@ async function getLimits() {
   return S.limits;
 }
 
-const isQuemFaz = q => !!q && /\b(faz|fazem|aceita|aceitam|permite|permitem|opera|operam|atende|atendem|trabalha|trabalham|libera|liberam|realiza|realizam|pode|podem|tem|possui|possuem)\b/.test(norm(q));
+const isQuemFaz = q => !!q && /\b(faz|fazem|aceita|aceitam|permite|permitem|opera|operam|atende|atendem|trabalha|trabalham|libera|liberam|realiza|realizam|pode|podem|tem|possui|possuem|adianta|adiantam|antecipa|antecipam|encaixa|encaixam|encaixe|pega|pegam|porta|portam)\b/.test(norm(q));
 const isDigitacao = q => /\b(campo|preench|digit|o que (eu )?(coloc|selecion|escolh|marc|informo|ponho)|qual (op[cç][aã]o|regra|empregador|conv[eê]nio|tabela|plano|produto|promotora|tipo)|onde (coloc|clic|encontr)|em qual (campo|aba|tela)|cadastr)/i.test(norm(q));
 /* ---- Contexto da conversa (banco, convênio, operação) ---- */
 const OP_RULES = [
@@ -1009,7 +1041,7 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
   if (toks(question).length < 6 && prevQ) rq += ' ' + prevQ;
   let hitsT = search(rq, { banco: filterBank, kinds: ['T'], limit: detailed ? 14 : 8 });
   // "Qual banco faz/aceita X?" sem banco definido: pega os melhores trechos de CADA banco, para nenhum banco válido ficar de fora.
-  if (!filterBank && S.sample && (isQuemFaz(question) || /\b(qual|quais|que)\s+(banco|bancos|op[cç][aã]o|op[cç][oõ]es)\b/.test(norm(question)))) {
+  if (!filterBank && S.sample && (isQuemFaz(question) || /\b(qual|quais|que|algum|alguma|tem|existe|quem)\s+(banco|bancos|op[cç][aã]o|op[cç][oõ]es)\b/.test(norm(question)))) {
     const porBanco = new Map();
     for (const h of search(rq, { kinds: ['T'], limit: 80 })) {
       const b = h.it.banco || 'Geral'; const l = porBanco.get(b) || [];
@@ -1079,6 +1111,15 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
     return { answer, fontes: numbered(answer), imgText: '' };
   }
   const answer = buildAnswer(r.text, srcMap, true, question);
+  // Idade na pergunta: mostra só os bancos em que a idade cabe (pela conferência automática), mesmo se a IA listar outros.
+  const ci = conferirIdade(question, [...srcMap.values()]);
+  if (ci && answer.porBanco.length) {
+    const cabe = b => { const v = ci.porBanco.get(b.banco) || [...ci.porBanco].find(([n]) => norm(n).includes(norm(b.banco)) || norm(b.banco).includes(norm(n)))?.[1]; return !v || v.cabe; };
+    const ok = answer.porBanco.filter(cabe);
+    if (ok.length) answer.porBanco = ok;
+    const nomes = [...ci.porBanco].filter(([, v]) => v.cabe).map(([n]) => n);
+    if (nomes.length && /\bnenhum\b/i.test(answer.resposta)) answer.resposta = `${nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes.at(-1) + ' atendem' : nomes[0] + ' atende'} cliente de ${ci.idade} anos.`;
+  }
   const res = { answer, fontes: numbered(answer), imgText };
   if (key) cachePut(key, { answer, fontes: res.fontes.map(f => ({ ...f, texto: (f.texto || '').slice(0, 900) })) });
   return res;
