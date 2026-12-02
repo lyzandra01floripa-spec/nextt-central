@@ -2059,7 +2059,7 @@ async function vEquipe() {
   if (!S.isOwner) { view().innerHTML = '<div class="empty">Esta área é visível apenas para a proprietária.</div>'; return; }
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Equipe · visível só para você</div><h1>Equipe e acessos</h1>
-      <p>Libere o e-mail corporativo de cada pessoa, mande a mensagem pronta e tire o acesso quando precisar. Só e-mails @nexttpromotora.com liberados aqui entram no site.</p></div></div>
+      <p>Qualquer pessoa com e-mail @nexttpromotora.com entra no site e cria a própria senha no primeiro acesso. Aqui você vê quem entrou, libera senha nova e tira o acesso quando precisar.</p></div></div>
     <div class="grid2">
       <section class="panel">
         <div class="panel-head"><h2>Novo acesso</h2></div>
@@ -2068,7 +2068,7 @@ async function vEquipe() {
           <div class="field"><label for="eqLogin">E-mail corporativo</label><input id="eqLogin" type="email" required autocomplete="off" placeholder="nome@nexttpromotora.com" pattern="[A-Za-z0-9._%+\-]+@[Nn][Ee][Xx][Tt][Tt][Pp][Rr][Oo][Mm][Oo][Tt][Oo][Rr][Aa]\.[Cc][Oo][Mm]" title="Use um e-mail terminado em @nexttpromotora.com"></div>
           <div class="span-all"><button class="btn btn-primary" type="submit">${svg('plus', 15)} Liberar acesso</button></div>
         </form>
-        <p class="small muted" style="margin:12px 0 0">Só e-mails @nexttpromotora.com. A pessoa entra no site com esse e-mail e cria a própria senha no primeiro acesso.</p>
+        <p class="small muted" style="margin:12px 0 0">Opcional: quem tem e-mail @nexttpromotora.com já consegue entrar sozinho. Use isto só para dar um nome à pessoa e mandar a mensagem pronta.</p>
       </section>
       <div id="eqConvite"></div>
     </div>
