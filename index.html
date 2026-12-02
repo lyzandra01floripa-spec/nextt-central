@@ -1592,19 +1592,14 @@ function vBusca() {
 /* ---------- Ajuda na digitação ---------- */
 const DIG = { banco: '', operacao: '', msgs: [], files: [], busy: false, ctl: null };
 function vDigitacao() {
-  const banks = bankStats().filter(b => b.docs).map(b => b.nome).sort();
-  if (!DIG.banco && S.chat.ctx.banco && banks.includes(S.chat.ctx.banco)) DIG.banco = S.chat.ctx.banco;
   view().innerHTML = `
     <div class="chat-wrap" id="digWrap">
       <div class="chat-head">
         <div class="row" style="min-width:0;flex-wrap:nowrap;gap:12px"><img class="chat-av" src="assistente.png" alt="" width="44" height="44"><div style="min-width:0"><div class="eyebrow">Ajuda na digitação</div><h1>Assistente de digitação</h1></div></div>
         <div class="row">
-          <select id="dgBanco" aria-label="Banco" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><option value="">Banco: identificar pela pergunta/print</option>${banks.map(b => `<option ${DIG.banco === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
-          <select id="dgOp" aria-label="Operação" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><option value="">Todas as operações</option>${(S.catalog.operacoes || []).map(o => `<option ${DIG.operacao === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
           <button class="btn btn-sm" type="button" id="dgNew">${svg('plus', 15)} Nova conversa</button>
         </div>
       </div>
-      <details class="panel" style="margin-bottom:14px"><summary class="tiles-title" style="cursor:pointer;margin:0">Telas e passo a passo de digitação ${DIG.banco ? '· ' + esc(DIG.banco) : ''}</summary><div class="dig-steps" data-live="digList" style="margin-top:10px"></div></details>
       <div class="msgs" id="dgMsgs"></div>
       <form class="composer" id="dgForm">
         <div class="composer-box">
@@ -1622,11 +1617,8 @@ function vDigitacao() {
         <div class="small muted" style="margin-top:6px">Enter envia · Shift+Enter quebra linha. Antes de mandar print, cubra dados pessoais do cliente.</div>
       </form>
     </div>`;
-  LIVE.digList($('[data-live="digList"]'));
   renderDigMsgs(); renderDigAtt(); setDigBusy();
-  $('#dgBanco').onchange = e => { DIG.banco = e.target.value; LIVE.digList($('[data-live="digList"]')); $('#digWrap summary.tiles-title').textContent = 'Telas e passo a passo de digitação' + (DIG.banco ? ' · ' + DIG.banco : ''); };
-  $('#dgOp').onchange = e => { DIG.operacao = e.target.value; LIVE.digList($('[data-live="digList"]')); };
-  $('#dgNew').onclick = () => { if (DIG.busy) DIG.ctl?.abort(); DIG.msgs = []; DIG.files = []; renderDigMsgs(); renderDigAtt(); $('#dgQ').focus(); };
+  $('#dgNew').onclick = () => { if (DIG.busy) DIG.ctl?.abort(); DIG.msgs = []; DIG.ultBanco = ''; DIG.files = []; renderDigMsgs(); renderDigAtt(); $('#dgQ').focus(); };
   const ta = $('#dgQ');
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDig(); } });
   ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; });
@@ -1663,7 +1655,7 @@ function setDigBusy() {
 function renderDigMsgs() {
   const box = $('#dgMsgs'); if (!box) return;
   if (!DIG.msgs.length) {
-    box.innerHTML = `<div class="chat-empty"><div class="hello"><img src="assistente.png" alt="" width="56" height="56"><div><strong>Oi! Sou a assistente de digitação.</strong><br><span class="muted">Pergunte o que colocar em um campo, qual opção escolher, o que significa um status ou erro. Pode mandar o print da tela ou um arquivo que eu identifico e explico pelo roteiro do banco.</span></div></div>
+    box.innerHTML = `<div class="chat-empty"><div class="hello"><img src="assistente.png" alt="" width="56" height="56"><div><strong>Oi! Sou a assistente de digitação.</strong><br><span class="muted">Pergunte o que quiser sobre a digitação (diga o banco na pergunta) ou mande o print da tela ou um arquivo: eu identifico o banco, a tela e o erro e te explico pelo roteiro.</span></div></div>
       <div class="quick">${['O que coloco no campo Empregador?', 'Quais documentos anexar na portabilidade?', 'O que significa este erro?', 'Como reenviar o link de formalização?'].map(e => `<button type="button" class="chip chip-btn" data-dgex>${esc(e)}</button>`).join('')}</div></div>`;
     box.querySelectorAll('[data-dgex]').forEach(x => x.onclick = () => { const t = $('#dgQ'); t.value = x.textContent; t.focus(); });
     return;
@@ -1731,10 +1723,12 @@ async function sendDig() {
       images.push(...r.imgs); if (r.text) fileText += (fileText ? '\n\n' : '') + r.text;
     }
     if (images.length && S.limits && !S.limits.images) toast('A leitura de imagens não está disponível agora; vou responder só pelo texto.');
-    const ctx = { banco: DIG.banco, convenio: '', operacao: DIG.operacao };
-    if (!ctx.banco) { const bs = detectBancos(q).filter(hasDocs); if (bs.length) ctx.banco = bs[0]; }
+    const ctx = { banco: '', convenio: '', operacao: '' };
+    { const bs = detectBancos(q).filter(hasDocs); if (bs.length) ctx.banco = bs[0]; else if (DIG.ultBanco && !files.length) ctx.banco = DIG.ultBanco; }
+    { const cv = detectConvenios(q); if (cv.length) ctx.convenio = cv[0]; const op = detectOperacao(q); if (op) ctx.operacao = op; }
     const r = await runAssistant({ question: pergunta, kind: 'digitacao', ctx, images: images.slice(0, 4), fileText, history: digHistory(), signal: DIG.ctl.signal, onStep: step });
     DIG.msgs[DIG.msgs.indexOf(pending)] = { role: 'assistant', answer: r.answer, fontes: r.fontes };
+    { const ab = (S.catalog.bancos || []).find(b => norm(b.nome) === norm(r.answer.banco))?.nome || ctx.banco; if (ab) DIG.ultBanco = ab; }
   } catch (e) {
     const idx = DIG.msgs.indexOf(pending);
     if (e?.code === 'cancelled') DIG.msgs.splice(idx, 1);
