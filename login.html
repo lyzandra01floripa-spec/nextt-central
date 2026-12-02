@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<script>try{var t=localStorage.getItem('nx_tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;var z=Number(localStorage.getItem('nx_zoom'));if(z>=0.9&&z<=1.75)document.documentElement.style.setProperty('--nx-zoom',z)}catch(e){}</script>
 <title>Entrar · Operacional NEXTT</title>
 <link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +12,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 :root { --bg:#f1f4f9; --surface:#fff; --ink:#101b36; --muted:#5b6782; --line:#dde3ee; --accent:#17306a; --accent-ink:#fff; --green:#2e9b57; --err:#b3261e; --err-bg:#fdecea; --ok-bg:#e6f4ea; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0b1428; --surface:#121e38; --ink:#e8edf7; --muted:#9aa7c2; --line:#24324f; --accent:#5cc485; --accent-ink:#0b1428; --err:#ffb4ab; --err-bg:#3b1715; --ok-bg:#12321f; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0b1428; --surface:#121e38; --ink:#e8edf7; --muted:#9aa7c2; --line:#24324f; --accent:#5cc485; --accent-ink:#0b1428; --err:#ffb4ab; --err-bg:#3b1715; --ok-bg:#12321f; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg:#0b1428; --surface:#121e38; --ink:#e8edf7; --muted:#9aa7c2; --line:#24324f; --accent:#5cc485; --accent-ink:#0b1428; --err:#ffb4ab; --err-bg:#3b1715; --ok-bg:#12321f; color-scheme: dark; }
+.a11y-login { position: fixed; top: max(14px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); }
+.a11y-login + .a11y-pop, .a11y-pop { top: 62px; }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: 'IBM Plex Sans', system-ui, sans-serif; }
 body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; }
@@ -58,6 +62,84 @@ footer { margin-top: 22px; font-size: 12px; color: var(--muted); text-align: cen
   <p class="help" id="help">Esqueceu a senha? Peça uma nova para a responsável pela NEXTT.</p>
   <button class="link" id="toInst" type="button">Primeira instalação</button>
 </main>
+<button class="a11y-btn a11y-login" id="a11yBtn" type="button" aria-label="Aparência: tema e tamanho das letras" aria-expanded="false" aria-controls="a11yPop" title="Tema e tamanho das letras">A<small>a</small></button>
+<style>
+/* Acessibilidade: tema claro/escuro e tamanho das letras (salvos no aparelho de cada pessoa) */
+html { zoom: var(--nx-zoom, 1); }
+.a11y-btn { font: 700 17px/1 var(--f-ui, system-ui); letter-spacing: -.01em; min-width: 44px; height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; flex: none; display: inline-flex; align-items: baseline; justify-content: center; margin-left: auto; padding-top: 11px; }
+.a11y-btn:hover, .a11y-btn[aria-expanded="true"] { border-color: var(--accent); }
+.a11y-btn small { font-size: 13px; }
+.a11y-pop { position: fixed; top: 62px; right: max(16px, env(safe-area-inset-right, 0px)); z-index: 80; width: min(320px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow, 0 12px 32px rgba(0,0,0,.18)); padding: 16px; display: grid; gap: 14px; }
+.a11y-pop[hidden] { display: none !important; }
+.a11y-pop h2 { font-size: 15px; margin: 0; }
+.a11y-lbl { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.a11y-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--surface-2, var(--bg)); border-radius: 10px; padding: 4px; }
+.a11y-seg button, .a11y-size button { font: 600 14px var(--f-ui, system-ui); border: 0; border-radius: 8px; padding: 9px 4px; background: transparent; color: var(--ink); cursor: pointer; }
+.a11y-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink, #fff); }
+.a11y-size { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.a11y-size button { border: 1px solid var(--line); background: var(--surface); padding: 8px; }
+.a11y-size button:disabled { opacity: .4; cursor: default; }
+.a11y-size button { min-height: 46px; } .a11y-size .menos { font-size: 15px; } .a11y-size .mais { font-size: 21px; }
+.a11y-size output { font-weight: 700; min-width: 54px; text-align: center; }
+.a11y-reset { justify-self: start; border: 0; background: none; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 0; font: inherit; font-size: 13px; }
+.a11y-btn:focus-visible, .a11y-pop button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+<div class="a11y-pop" id="a11yPop" role="dialog" aria-modal="false" aria-labelledby="a11yTit" hidden>
+  <h2 id="a11yTit">Aparência</h2>
+  <div><span class="a11y-lbl" id="a11yTemaLbl">Tema</span>
+    <div class="a11y-seg" role="group" aria-labelledby="a11yTemaLbl">
+      <button type="button" data-tema="light" aria-pressed="false">Claro</button>
+      <button type="button" data-tema="dark" aria-pressed="false">Escuro</button>
+      <button type="button" data-tema="auto" aria-pressed="false">Automático</button>
+    </div>
+  </div>
+  <div><span class="a11y-lbl" id="a11yTamLbl">Tamanho das letras</span>
+    <div class="a11y-size" role="group" aria-labelledby="a11yTamLbl">
+      <button type="button" class="menos" data-zoom="-1" aria-label="Diminuir as letras">A−</button>
+      <output id="a11yVal" aria-live="polite">100%</output>
+      <button type="button" class="mais" data-zoom="1" aria-label="Aumentar as letras">A+</button>
+    </div>
+  </div>
+  <button type="button" class="a11y-reset" data-a11y-reset>Voltar ao padrão</button>
+</div>
+<script>
+(() => {
+  const PASSOS = [0.9, 1, 1.15, 1.3, 1.5, 1.75];
+  const root = document.documentElement;
+  const ler = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+  const gravar = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const pop = document.getElementById('a11yPop');
+  const val = document.getElementById('a11yVal');
+  let tema = ler('nx_tema', 'auto');
+  let zi = Math.max(0, PASSOS.indexOf(Number(ler('nx_zoom', '1'))));
+  if (PASSOS.indexOf(Number(ler('nx_zoom', '1'))) < 0) zi = 1;
+  function aplicar() {
+    if (tema === 'light' || tema === 'dark') root.dataset.theme = tema; else delete root.dataset.theme;
+    root.style.setProperty('--nx-zoom', PASSOS[zi]);
+    val.textContent = Math.round(PASSOS[zi] * 100) + '%';
+    pop.querySelectorAll('[data-tema]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tema === tema)));
+    pop.querySelector('.menos').disabled = zi === 0;
+    pop.querySelector('.mais').disabled = zi === PASSOS.length - 1;
+  }
+  aplicar();
+  function abrir(sim) {
+    const btn = document.getElementById('a11yBtn');
+    pop.hidden = !sim; btn?.setAttribute('aria-expanded', String(sim));
+    if (sim) pop.querySelector('[aria-pressed="true"]')?.focus(); else btn?.focus();
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('#a11yBtn, #a11yPop button');
+    if (!t) { if (!pop.hidden && !e.target.closest('#a11yPop')) abrir(false); return; }
+    if (t.id === 'a11yBtn') { abrir(pop.hidden); return; }
+    if (t.dataset.tema) { tema = t.dataset.tema; gravar('nx_tema', tema); }
+    if (t.dataset.zoom) { zi = Math.min(PASSOS.length - 1, Math.max(0, zi + Number(t.dataset.zoom))); gravar('nx_zoom', String(PASSOS[zi])); }
+    if (t.hasAttribute('data-a11y-reset')) { tema = 'auto'; zi = 1; gravar('nx_tema', 'auto'); gravar('nx_zoom', '1'); }
+    aplicar();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) abrir(false); });
+})();
+</script>
+
 <footer>Uso interno NEXTT. Não compartilhe prints ou informações deste sistema.</footer>
 <script src="supabase.js"></script>
 <script src="config.js"></script>
