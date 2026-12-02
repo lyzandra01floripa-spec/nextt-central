@@ -521,7 +521,7 @@ const S = {
 /* =========================================================
    Motor de busca (BM25 + sinônimos + filtro por banco)
    ========================================================= */
-const STOP = new Set('a o e de da do das dos em no na nos nas um uma uns umas para pra por com que qual quais como se ao aos as os eu meu minha esse essa este esta isso isto ele ela eles elas sobre ser tem ter tenho ha foi era vai vou mas sim nao ja tambem muito mais pelo pela pelos pelas sao seu sua seus suas lhe me te nos voces voce cliente clientes qualquer algum alguma alguns algumas quando onde quem fazer faco devo deve posso pode preciso precisa'.split(' '));
+const STOP = new Set('proposta propostas a o e de da do das dos em no na nos nas um uma uns umas para pra por com que qual quais como se ao aos as os eu meu minha esse essa este esta isso isto ele ela eles elas sobre ser tem ter tenho ha foi era vai vou mas sim nao ja tambem muito mais pelo pela pelos pelas sao seu sua seus suas lhe me te nos voces voce cliente clientes qualquer algum alguma alguns algumas quando onde quem fazer faco devo deve posso pode preciso precisa'.split(' '));
 function stem(t) {
   if (/\d/.test(t)) return t;
   if (t.length > 5 && t.endsWith('coes')) return t.slice(0, -4) + 'cao';
@@ -539,7 +539,7 @@ const SYN = {
   doc: ['documento', 'documentacao'], docto: ['documento'], anuir: ['anuencia'], aut: ['autorizacao'], autorizar: ['autorizacao', 'anuencia'],
   max: ['maximo', 'maxima'], maximo: ['maxima'], maxima: ['maximo'], min: ['minimo', 'minima'], minimo: ['minima'], minima: ['minimo'],
   parc: ['parcela'], qtd: ['quantidade'], qtde: ['quantidade'], tx: ['taxa'], juro: ['taxa'], bloq: ['bloqueio', 'bloqueado'], desbloq: ['desbloqueio'],
-  pend: ['pendencia', 'pendente'], pendente: ['pendencia'], pendencia: ['pendente'], reprov: ['reprovada', 'reprovacao'], reprovada: ['reprovacao'], reprovado: ['reprovada', 'reprovacao'],
+  pend: ['pendencia', 'pendente'], pendente: ['pendencia'], pendencia: ['pendente'], reprov: ['reprovada', 'reprovacao'], reprovada: ['reprovacao', 'reprovado', 'rejeitado'], rejeitada: ['reprovado', 'rejeitado'], rejeitado: ['reprovado'], reprovado: ['reprovada', 'reprovacao'],
   idoso: ['idade'], velho: ['idade'], anos: ['idade'], saldo: ['devedor'], pago: ['paga'], paga: ['pago'],
   pix: ['liberacao', 'pagamento'], liberar: ['liberacao'], liberado: ['liberacao'], dinheiro: ['liberacao', 'credito'],
   cancelar: ['cancelamento'], cancelado: ['cancelamento', 'cancelada'], status: ['atividade', 'situacao'], atividade: ['status'],
@@ -547,6 +547,8 @@ const SYN = {
   depoi: ['apos'], apos: ['depois'], proximo: ['apos', 'depois'], contracheque: ['holerite'], holerite: ['contracheque'],
   novo: ['contrato'], unificar: ['unificacao', 'juncao'], juntar: ['juncao', 'unificar'], juncao: ['unificar'], unificacao: ['unificar', 'juncao'],
   origem: ['origem'], adianta: ['antecipacao'], adiantar: ['antecipacao'], adiantamento: ['antecipacao'], antecipa: ['antecipacao'], antecipar: ['antecipacao'],
+  mil: ['000', 'valor', 'limite'], aprova: ['aprovacao', 'alcada', 'aprovador', 'aprovam', 'limite'], aprovar: ['aprovacao', 'alcada'], aprovacao: ['alcada'], aprovador: ['alcada', 'aprovacao'], alcada: ['aprovacao'],
+  teimosinha: ['teimosinha'], quitacao: ['quitacao'], pendencia: ['pendencias', 'canal', 'grupo'], grupo: ['canal', 'suporte'],
   encaixa: ['parcela'], encaixe: ['parcela'], encaixar: ['parcela'], saque: ['parcela'], aniversario: ['saque'], vez: ['parcela'], aceito: ['aceita', 'bloqueado', 'permitido'], aceita: ['permite', 'aceito'], permite: ['aceita', 'permitido'],
 };
 const expandSyn = t => (SYN[t] || []).map(stem);
@@ -663,7 +665,8 @@ function search(q, opt = {}) {
     }
     if (!score) continue;
     score *= Math.pow(covered.size / base.length, 1.4);
-    if (bancos.length) score *= bancos.includes(it.banco) ? 1.6 : (opt.banco ? 0 : .2);
+    // Material geral (sem banco, ex.: manual operacional) continua valendo quando a pergunta cita um banco.
+    if (bancos.length) score *= bancos.includes(it.banco) ? 1.6 : !it.banco ? .9 : (opt.banco ? 0 : .2);
     if (convs.length && it.convenio) score *= convs.includes(it.convenio) ? 1.35 : .55;
     if (it.kind === 'C' && it.status === 'resolvida') score *= 1.1;
     if (score > 0) res.push({ it, score, covered: covered.size });
@@ -762,7 +765,9 @@ function parseLines(text) {
     const l = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/\*\*/g, '').replace(/^#+\s*/, '').trim();
     if (!l) continue;
     const m = l.match(/^([A-Za-zÀ-ú]+)\s*:\s*(.*)$/);
-    const key = m && LINE_KEYS[norm(m[1]).toUpperCase()];
+    let key = m && LINE_KEYS[norm(m[1]).toUpperCase()];
+    // Rótulo desconhecido em maiúsculas (erro de digitação do modelo, ex.: "RESPECTO:"): trata como resposta.
+    if (m && !key && /^[A-ZÀ-Ú]{5,12}$/.test(m[1])) key = 'resp';
     if (key) {
       const v = m[2].trim();
       if (key === 'ctx' || key === 'esc' || key === 'status') { out[key] = v; last = null; }
@@ -884,6 +889,7 @@ REGRAS
 - FGTS: "adianta FGTS"/"antecipa FGTS" = antecipação do saque-aniversário. Cada saque-aniversário antecipado é uma parcela (um ano). "Encaixa/encaixe/cabe só 1 saque", "só 1 parcela", "só 1 ano" = o cliente tem saldo para antecipar apenas 1 saque, então a pergunta é quais bancos operam com 1 parcela.
 - PORTABILIDADE (quadros "Portabilidade INSS/SIAPE <banco>"): "Parcelas pagas exigidas" = quantas parcelas o cliente precisa ter pago no BANCO DE ORIGEM (onde está o contrato hoje) para portar para aquele banco; "Bancos impedidos" = bancos de origem que aquele banco NÃO porta. Responda de forma objetiva: porta ou não porta, quantas pagas exige, se faz port pura ou só com refin, e o mínimo (parcela/saldo/troco) só se perguntarem. Uma linha BANCO por banco que FAZ. Não explique o quadro, não repita definições.
 - Perguntas com número (quantidade de saques/parcelas, idade, valor, prazo, anos de benefício): confira BANCO POR BANCO a faixa de cada fonte (ex.: "de 18 até 80 anos" → 72 cabe; "até 69 anos" → 72 não cabe) e escreva uma linha BANCO para cada banco em que o número cabe, com a faixa dele. Só depois escreva o resumo em RESPOSTA. Nunca diga "nenhum banco" sem ter conferido cada fonte. "De 1 a 5" inclui 1. "Até 5 parcelas" também inclui 1, mas se o material não diz o mínimo, diga isso numa frase curta ("o material só fala o máximo"). Mínimo/máximo de valor e idade também contam.
+- Não acrescente nenhum detalhe que não esteja escrito na fonte (aplicativo, nome de pessoa, valor, prazo, telefone, motivo). Se a fonte diz "grupo", diga "grupo", sem inventar onde fica.
 - Use SOMENTE as fontes numeradas ([T#] = roteiro/documento, [C#] = tratativa registrada). Nunca invente regra, valor, prazo, código, banco aceito ou procedimento.
 - SÓ INFORMAÇÃO VÁLIDA: o que está marcado como "SUSPENSO NO MATERIAL" ou "TRECHO SUSPENSO" NÃO está valendo. Nunca apresente isso como opção. Para a pergunta "qual banco faz X?", banco com X suspenso conta como banco que NÃO faz e fica de fora. Só fale da suspensão se a pessoa perguntar diretamente daquele banco (ex.: "o Ágil aceita invalidez?" → "Não, no Ágil está suspenso no momento.").
 - Responda exatamente o que foi perguntado. Não traga regras de outros assuntos, de outros convênios ou de outras operações que não foram pedidas, mesmo que estejam na mesma fonte.
@@ -893,6 +899,7 @@ REGRAS
 - Se duas fontes do mesmo banco divergem, prefira a de data de atualização mais recente; use DIVERGENCIA só se as datas forem iguais ou ausentes.
 - Não misture bancos. Quando a resposta envolver MAIS DE UM banco (ex.: "quais bancos fazem...", ou a pergunta não diz o banco e as fontes são de bancos diferentes), separe por banco usando uma linha BANCO para cada um, e use RESPOSTA só para um resumo curto (ex.: "2 bancos fazem: iCred e Mercantil."). Nunca junte bancos diferentes na mesma linha.
 - Pergunta do tipo "faz X?", "aceita X?", "permite X?", "qual banco faz/aceita/permite X?": responda SOMENTE com os bancos que FAZEM/ACEITAM/PERMITEM hoje (uma linha BANCO para cada banco que faz). NÃO liste bancos que não fazem, que estão com isso suspenso, nem bancos sem informação sobre o assunto. O resumo em RESPOSTA cita só quem faz (ex.: "2 bancos fazem: iCred e Mercantil."). Se nenhum banco da base faz, responda numa linha só: "Nenhum banco da base faz isso hoje." citando a fonte, ou STATUS: nao_localizada se não houver informação.
+- Se não houver regra específica do banco, mas houver orientação geral nas fontes (fontes com Banco: -, como o manual operacional), responda com a orientação geral, dizendo que é a orientação geral. Isso NÃO é nao_localizada.
 - Se as fontes não respondem a pergunta, escreva apenas: STATUS: nao_localizada
 - Sem introdução, sem repetir a pergunta, sem cortesia, sem markdown. Pergunta simples = só RESPOSTA e STATUS.${trat}${dig}
 ${semMaterial ? `- O banco ${semMaterial} NÃO tem material na base. Fontes de outros bancos não valem para ele: responda STATUS: nao_localizada, a menos que ${semMaterial} apareça apenas como banco de origem/pagamento dentro das regras de outro banco.\n` : ''}
@@ -1188,6 +1195,12 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
   if (kind === 'digitacao') {
     hitsT = search(rq + ' digitacao cadastro preencher campo', { banco: filterBank, kinds: ['T'], limit: 30 })
       .map(h => ({ ...h, score: h.score * (h.it.categorias.includes('Digitação') ? 1.6 : 1) })).sort((a, b) => b.score - a.score).slice(0, 10);
+  }
+  // Pergunta de um banco: junta também os 2 melhores trechos do material geral (sem banco, ex.: manual operacional),
+  // para não ficarem de fora quando o banco tem muitos trechos parecidos.
+  if (filterBank) {
+    const ja = new Set(hitsT.map(h => h.it.key));
+    hitsT = [...hitsT, ...search(rq, { kinds: ['T'], limit: 60 }).filter(h => !h.it.banco && !ja.has(h.it.key)).slice(0, 2)];
   }
   const hitsC = search(rq, { banco: filterBank, kinds: ['C'], limit: kind === 'tratativa' ? 6 : 3 });
   // Trechos inteiramente suspensos: só entram quando a pergunta é sobre um banco específico (para poder dizer "está suspenso").
