@@ -1121,6 +1121,13 @@ function conferirPortabilidade(question) {
   }
   const pura = /\bpura\b/.test(nq);
   if (!origem && !pura) return null;
+  // Comunicados de portabilidade (documentos do tipo "Comunicado" com categoria Portabilidade): viram aviso no banco.
+  // "portaSomenteOrigens": o comunicado limita de quais bancos de origem esse banco aceita portar (ex.: BRB só BB e Itaú).
+  const avisos = new Map(), somente = new Map();
+  for (const d of S.docs.values()) if (d.tipo === 'Comunicado' && d.status !== 'substituido' && d.status !== 'arquivado' && d.banco && (d.categorias || []).includes('Portabilidade')) {
+    avisos.set(norm(d.banco), (d.trechos || [])[0]?.secao || d.titulo);
+    if (Array.isArray(d.portaSomenteOrigens) && d.portaSomenteOrigens.length) somente.set(norm(d.banco), d.portaSomenteOrigens);
+  }
   const pm = nq.match(/\b(\d{1,3})\s*(?:parcelas?\s*)?(?:pagas?|paga)\b/) || nq.match(/\bpag(?:ou|as?)\s*(\d{1,3})\b/);
   const pagas = pm ? +pm[1] : null;
   const linhas = [];
@@ -1130,15 +1137,19 @@ function conferirPortabilidade(question) {
     if (origem && idDest === origem) continue; // mesmo banco não é portabilidade
     const fp = fazPura(q);
     if (pura && fp !== true) continue;
-    if (!origem) { linhas.push({ q, porta: true, texto: String(q.pura).split(/(?<=\.)\s+/)[0].replace(/\s+/g, ' ').trim() }); continue; }
+    if (!origem) { const av = avisos.get(norm(q.banco)); linhas.push({ q, porta: true, texto: String(q.pura).split(/(?<=\.)\s+/)[0].replace(/\s+/g, ' ').trim() + (av ? ` ⚠️ Comunicado: ${av}.` : '') }); continue; }
+    const lim = somente.get(norm(q.banco));
+    if (lim && !lim.includes(origem)) { linhas.push({ q, porta: false, motivo: `só está pagando portabilidade com origem ${lim.map(k => NOME_ORIGEM[k] || k).join(' ou ')} (comunicado)` }); continue; }
     const ex = exigenciaDe(q, origem);
     if (ex.desconhecido) continue; // quadro sem a parte de parcelas (ex.: marcada como suspensa): não afirma nada
     if (ex.impedido) { linhas.push({ q, porta: false, motivo: `não porta contrato do ${NOME_ORIGEM[origem]}${ex.obs ? ' (' + ex.obs + ')' : ''}` }); continue; }
     if (pagas !== null && ex.pagas !== null && pagas < ex.pagas) { linhas.push({ q, porta: false, motivo: `exige ${ex.pagas} pagas do ${NOME_ORIGEM[origem]}${pagas !== null ? ` (o cliente tem ${pagas})` : ''}`, falta: ex.pagas }); continue; }
-    const partes = [ex.pagas !== null ? (ex.geral ? `Porta com ${ex.pagas} pagas (regra geral do banco)` : `Porta com ${ex.pagas} pagas do ${NOME_ORIGEM[origem]}`) : ex.obs ? `Porta pela regra geral: ${ex.obs.replace(/\.$/, '')}` : 'Porta'];
+    const pg = n => `${n} paga${n === 1 ? '' : 's'}`;
+    const partes = [ex.pagas !== null ? (ex.geral ? `Porta com ${pg(ex.pagas)} (regra geral do banco)` : `Porta com ${pg(ex.pagas)} do ${NOME_ORIGEM[origem]}`) : ex.obs ? `Porta pela regra geral: ${ex.obs.replace(/\.$/, '')}` : 'Porta'];
     if (ex.pagas !== null && ex.obs) partes[0] += ` (${ex.obs})`;
     if (fp === true) partes.push('faz port pura'); else if (fp === false) partes.push('só com refin');
-    linhas.push({ q, porta: true, texto: partes.join('; ') + '.' });
+    const av = avisos.get(norm(q.banco));
+    linhas.push({ q, porta: true, texto: partes.join('; ') + '.' + (av ? ` ⚠️ Comunicado: ${av}.` : '') });
   }
   return { conv, origem, destino, pagas, pura, linhas };
 }
