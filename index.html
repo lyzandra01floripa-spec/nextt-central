@@ -592,7 +592,9 @@ function buildIndex() {
   for (const [id, d] of S.docs) {
     if (d.status === 'substituido' || d.status === 'arquivado') continue;
     (d.trechos || []).forEach((t, i) => {
-      const sp = separarSuspensos(t.secao, t.texto);
+      // Quadros de portabilidade: o cabeçalho "Quadro geral ... Parcelas pagas = ..." se repete em todo trecho e só polui a resposta.
+      const textoLimpo = String(t.texto || '').replace(/^Quadro geral "Regras de Portabilidade[^\n]*\n+/, '');
+      const sp = separarSuspensos(t.secao, textoLimpo);
       items.push({
         kind: 'T', key: `T:${id}:${i}`, docId: id, idx: i, banco: d.banco || '', convenio: d.convenio || '',
         operacoes: (t.operacoes && t.operacoes.length ? t.operacoes : d.operacoes) || [], categorias: t.categorias || [],
@@ -880,6 +882,7 @@ function buildPrompt({ question, kind, ctx, sources, history, imgText, detailed,
 REGRAS
 - Entenda a pergunta: "benefício 92" ou "espécie 92" é a espécie do INSS; "porta"/"portar" = portabilidade; "refin" = refinanciamento; "novo" = contrato novo / margem livre; "pega"/"aceita"/"faz"/"trabalha com" = o banco aceita aquilo.
 - FGTS: "adianta FGTS"/"antecipa FGTS" = antecipação do saque-aniversário. Cada saque-aniversário antecipado é uma parcela (um ano). "Encaixa/encaixe/cabe só 1 saque", "só 1 parcela", "só 1 ano" = o cliente tem saldo para antecipar apenas 1 saque, então a pergunta é quais bancos operam com 1 parcela.
+- PORTABILIDADE (quadros "Portabilidade INSS/SIAPE <banco>"): "Parcelas pagas exigidas" = quantas parcelas o cliente precisa ter pago no BANCO DE ORIGEM (onde está o contrato hoje) para portar para aquele banco; "Bancos impedidos" = bancos de origem que aquele banco NÃO porta. Responda de forma objetiva: porta ou não porta, quantas pagas exige, se faz port pura ou só com refin, e o mínimo (parcela/saldo/troco) só se perguntarem. Uma linha BANCO por banco que FAZ. Não explique o quadro, não repita definições.
 - Perguntas com número (quantidade de saques/parcelas, idade, valor, prazo, anos de benefício): confira BANCO POR BANCO a faixa de cada fonte (ex.: "de 18 até 80 anos" → 72 cabe; "até 69 anos" → 72 não cabe) e escreva uma linha BANCO para cada banco em que o número cabe, com a faixa dele. Só depois escreva o resumo em RESPOSTA. Nunca diga "nenhum banco" sem ter conferido cada fonte. "De 1 a 5" inclui 1. "Até 5 parcelas" também inclui 1, mas se o material não diz o mínimo, diga isso numa frase curta ("o material só fala o máximo"). Mínimo/máximo de valor e idade também contam.
 - Use SOMENTE as fontes numeradas ([T#] = roteiro/documento, [C#] = tratativa registrada). Nunca invente regra, valor, prazo, código, banco aceito ou procedimento.
 - SÓ INFORMAÇÃO VÁLIDA: o que está marcado como "SUSPENSO NO MATERIAL" ou "TRECHO SUSPENSO" NÃO está valendo. Nunca apresente isso como opção. Para a pergunta "qual banco faz X?", banco com X suspenso conta como banco que NÃO faz e fica de fora. Só fale da suspensão se a pessoa perguntar diretamente daquele banco (ex.: "o Ágil aceita invalidez?" → "Não, no Ágil está suspenso no momento.").
@@ -1020,6 +1023,139 @@ function respostaSemIA(question, hitsT, hitsC, srcMap, semMaterial, hitsS = []) 
   for (const h of hitsC.slice(0, 1)) out.push(`REGRA: Tratativa da equipe: ${clean(linhasSemIA(h.it, question, 1)[0])} [${sidOf(h.it)}]`);
   return out.join('\n');
 }
+/* =========================================================
+   Portabilidade INSS/SIAPE: conferência automática pelos quadros gerais (port-geral-* e port-siape-*).
+   Lê de cada banco: parcelas pagas exigidas por banco de origem, bancos impedidos e se faz port pura,
+   e responde só com os bancos que portam. Não depende da IA (funciona mesmo sem cota).
+   ========================================================= */
+const ORIGENS = {
+  pan: /\bpan\b/, parana: /\bparana\b/, c6: /\bc6\b/, facta: /\bfacta\b/, daycoval: /\bdaycoval\b/, itau: /\bitau\b/,
+  agibank: /\bagi ?bank\b|\bagi\b/, inbursa: /\binbursa\b/, qi: /\bqi\b/, santander: /\bsantander\b|\bole\b/, brb: /\bbrb\b/,
+  bmg: /\bbmg\b/, presenca: /\bpresenca\b/, safra: /\bsafra\b/, pine: /\bpine\b/, zema: /\bzema\b/, paulista: /\bpaulista\b/,
+  mercantil: /\bmercantil\b/, digio: /\bdigio\b/, bradesco: /\bbradesco\b/, caixa: /\bcaixa\b/, bb: /\bbanco do brasil\b|\bbb\b/,
+  happy: /\bhappy\b/, quali: /\bquali\b/, icred: /\bicred\b/, bem: /\bbem promotora\b|\bbem\b/, quero: /\bquero\b/,
+  nossa: /\bnossa fintech\b/, socicred: /\bsocicred\b/, nbc: /\bnbc\b/, sabemi: /\bsabemi\b/, banrisul: /\bbanrisul\b/,
+};
+const NOME_ORIGEM = { pan: 'PAN', parana: 'Paraná', c6: 'C6', facta: 'Facta', daycoval: 'Daycoval', itau: 'Itaú', agibank: 'Agibank', inbursa: 'Inbursa', qi: 'QI', santander: 'Santander/Olé', brb: 'BRB', bmg: 'BMG', presenca: 'Presença', safra: 'Safra', pine: 'Pine', zema: 'Zema', paulista: 'Paulista', mercantil: 'Mercantil', digio: 'Digio', bradesco: 'Bradesco', caixa: 'Caixa', bb: 'Banco do Brasil', happy: 'Happy', quali: 'Quali', icred: 'iCred', bem: 'Bem', quero: 'Quero+Crédito', nossa: 'Nossa Fintech', socicred: 'Socicred', nbc: 'NBC', sabemi: 'Sabemi', banrisul: 'Banrisul' };
+const idsEm = t => { const n = ' ' + norm(t).replace(/[^a-z0-9+ ]+/g, ' ') + ' '; return Object.keys(ORIGENS).filter(k => ORIGENS[k].test(n)); };
+function blocosPort(texto) {
+  const out = {};
+  for (const bl of String(texto).split(/\n\s*\n/)) {
+    const [h, ...resto] = bl.split('\n'); const nh = norm(h);
+    const corpo = resto.join(' ').trim();
+    if (/parcelas pagas exigidas/.test(nh)) out.pagas = corpo;
+    else if (/bancos impedidos/.test(nh)) out.impedidos = corpo;
+    else if (/portabilidade pura/.test(nh)) out.pura = corpo;
+    else if (/parcela \/ saldo|minim/.test(nh)) out.minimo = corpo;
+    else if (/reducao de parcela|margem negativa/.test(nh)) out.reducao = corpo;
+  }
+  return out;
+}
+function quadrosPort(conv) {
+  const pref = conv === 'SIAPE' ? 'port-siape-' : 'port-geral-';
+  const porBanco = new Map();
+  for (const it of S.index?.items || []) {
+    if (it.kind !== 'T' || it.suspenso || !String(it.docId || '').startsWith(pref)) continue;
+    const q = porBanco.get(it.banco) || { banco: it.banco, itens: [] };
+    q.itens.push(it); Object.assign(q, Object.fromEntries(Object.entries(blocosPort(it.texto)).filter(([, v]) => v)));
+    porBanco.set(it.banco, q);
+  }
+  return [...porBanco.values()];
+}
+function exigenciaDe(q, origem) {
+  const semParenteses = t => String(t).replace(/\([^)]*\)/g, ' ');
+  if (q.impedidos && idsEm(semParenteses(q.impedidos)).includes(origem)) {
+    const seg = q.impedidos.split(/;/).find(x => idsEm(semParenteses(x)).includes(origem)) || '';
+    const cond = (seg.match(/\(([^)]*)\)/) || [])[1];
+    return { impedido: true, obs: cond && !/^\s*bi\s*$/i.test(cond) ? cond : '' };
+  }
+  const txt = String(q.pagas || '').replace(/\s+/g, ' ').trim();
+  if (!txt) return { desconhecido: true };
+  // Exceções por banco de origem: "Pan - 30 pagas", "Agibank - 15 parcelas pagas"; "demais bancos - 0 pagas" é a regra geral.
+  const reEx = /([^;:.]*?)\s-\s(\d+)\s*(?:parcelas?\s*)?pagas?([^;.]*)/gi;
+  let m, padrao = null;
+  while ((m = reEx.exec(txt))) {
+    if (/demais bancos/i.test(m[1])) { padrao = +m[2]; continue; }
+    if (idsEm(m[1]).includes(origem)) return { pagas: +m[2], obs: m[3].replace(/^[\s,]+/, '').trim() };
+  }
+  // Regra geral (o banco de origem não está nas exceções): texto antes de "Exceções" + frase "Demais bancos ..." se houver.
+  const [antes, ...depois] = txt.split(/exce[cç][oõ]es:|com exce[cç][aã]o de:/i);
+  const demais = (depois.join(' ').match(/demais bancos[^.;]*(?:[.;]|$)/i) || [''])[0];
+  let geral = `${antes} ${/\d+\s*pagas/.test(demais) ? '' : demais}`.replace(reEx, ' ').replace(/\bOBS:[^.]*\.?/gi, '')
+    .replace(/\s+/g, ' ').replace(/(\s*[;,.]\s*){2,}/g, '. ').replace(/^[\s;,.]+|[;,:\s]+$/g, '').trim();
+  if (padrao === null) {
+    const n = geral.match(/(?:todos os bancos|demais bancos)[^.;]*?\b(\d+)\s*(?:parcelas?\s*)?pagas?/i) || geral.match(/demais bancos:?\s*(?:com\s*)?(\d+)\s*parcelas?/i);
+    if (n) padrao = +n[1]; else if (/demais bancos[^.;]*\bzero\b/i.test(geral)) padrao = 0;
+  }
+  if (padrao !== null) return { pagas: padrao, geral: true, obs: '' };
+  if (geral.length > 160) geral = geral.slice(0, 160).replace(/\s+\S*$/, '') + '…';
+  return { pagas: null, geral: true, obs: geral || 'conforme regra do banco' };
+}
+const fazPura = q => {
+  const t = String(q.pura || ''); if (!t) return null;
+  if (/n[aã]o faz (a )?port|somente portabilidade com|apenas (poss[ií]vel )?(fazer )?portabilidade com|s[oó] faz portabilidade \+|opera com portabilidade \+ refin|apenas com refin/i.test(t)) return false;
+  if (/faz (a )?(portabilidade|port)\s*pura|faz portabilidade pura/i.test(t)) return true;
+  return null;
+};
+function conferirPortabilidade(question) {
+  const nq = norm(question);
+  if (!/\bport/.test(nq)) return null;
+  const conv = /\bsiape\b/.test(nq) ? 'SIAPE' : 'INSS';
+  const quadros = quadrosPort(conv); if (!quadros.length) return null;
+  // Origem x destino: banco depois do verbo ("porta o PAN") ou depois de "do/no/da" é o de ORIGEM; antes do verbo é o DESTINO.
+  const n = ' ' + nq.replace(/[^a-z0-9+ ]+/g, ' ') + ' ';
+  const verbo = n.search(/\b(port\w*|traz\w*|aceita\w*|pega\w*|recebe\w*)\b/);
+  let origem = '', destino = '';
+  for (const k of Object.keys(ORIGENS)) {
+    const m = n.match(ORIGENS[k]); if (!m) continue;
+    const antes = n.slice(Math.max(0, m.index - 12), m.index);
+    if (/\b(do|da|no|na|de|dos|das|origem|contrato)\s+(banco\s+)?$/.test(antes) || (verbo >= 0 && m.index > verbo)) { if (!origem) origem = k; }
+    else if (!destino) destino = k;
+  }
+  const pura = /\bpura\b/.test(nq);
+  if (!origem && !pura) return null;
+  const pm = nq.match(/\b(\d{1,3})\s*(?:parcelas?\s*)?(?:pagas?|paga)\b/) || nq.match(/\bpag(?:ou|as?)\s*(\d{1,3})\b/);
+  const pagas = pm ? +pm[1] : null;
+  const linhas = [];
+  for (const q of quadros) {
+    const idDest = idsEm(q.banco)[0] || norm(q.banco);
+    if (destino && idDest !== destino) continue;
+    if (origem && idDest === origem) continue; // mesmo banco não é portabilidade
+    const fp = fazPura(q);
+    if (pura && fp !== true) continue;
+    if (!origem) { linhas.push({ q, porta: true, texto: String(q.pura).split(/(?<=\.)\s+/)[0].replace(/\s+/g, ' ').trim() }); continue; }
+    const ex = exigenciaDe(q, origem);
+    if (ex.desconhecido) continue; // quadro sem a parte de parcelas (ex.: marcada como suspensa): não afirma nada
+    if (ex.impedido) { linhas.push({ q, porta: false, motivo: `não porta contrato do ${NOME_ORIGEM[origem]}${ex.obs ? ' (' + ex.obs + ')' : ''}` }); continue; }
+    if (pagas !== null && ex.pagas !== null && pagas < ex.pagas) { linhas.push({ q, porta: false, motivo: `exige ${ex.pagas} pagas do ${NOME_ORIGEM[origem]}${pagas !== null ? ` (o cliente tem ${pagas})` : ''}`, falta: ex.pagas }); continue; }
+    const partes = [ex.pagas !== null ? (ex.geral ? `Porta com ${ex.pagas} pagas (regra geral do banco)` : `Porta com ${ex.pagas} pagas do ${NOME_ORIGEM[origem]}`) : ex.obs ? `Porta pela regra geral: ${ex.obs.replace(/\.$/, '')}` : 'Porta'];
+    if (ex.pagas !== null && ex.obs) partes[0] += ` (${ex.obs})`;
+    if (fp === true) partes.push('faz port pura'); else if (fp === false) partes.push('só com refin');
+    linhas.push({ q, porta: true, texto: partes.join('; ') + '.' });
+  }
+  return { conv, origem, destino, pagas, pura, linhas };
+}
+function respostaPortabilidade(cp, add) {
+  const sidDe = q => { const it = q.itens[0]; const s = add(it) || [...S._srcMapAtual.values()].find(x => x.key === it.key); return s?.sid || ''; };
+  const sim = cp.linhas.filter(l => l.porta), nao = cp.linhas.filter(l => !l.porta);
+  const o = cp.origem ? NOME_ORIGEM[cp.origem] : '';
+  const quem = cp.origem ? `Contrato do ${o}${cp.pagas !== null ? ` com ${cp.pagas} pagas` : ''} (${cp.conv})` : `Portabilidade pura (${cp.conv})`;
+  const out = [];
+  if (cp.destino && cp.linhas.length === 1) {
+    const l = cp.linhas[0];
+    out.push(`RESPOSTA: ${l.porta ? 'Sim. ' + l.texto : `Não. O ${l.q.banco} ${l.motivo}.`} [${sidDe(l.q)}]`);
+    return out.join('\n');
+  }
+  if (!sim.length) {
+    const prox = nao.filter(l => l.falta).sort((a, b) => a.falta - b.falta)[0];
+    out.push(`RESPOSTA: ${quem}: nenhum banco da base porta hoje.${prox ? ` O que exige menos é o ${prox.q.banco}, com ${prox.falta} pagas.` : ''} ${prox ? `[${sidDe(prox.q)}]` : ''}`.trim());
+    return out.join('\n');
+  }
+  const verbo = cp.origem ? (sim.length === 1 ? '1 banco porta' : sim.length + ' bancos portam') : (sim.length === 1 ? '1 banco faz' : sim.length + ' bancos fazem');
+  out.push(`RESPOSTA: ${quem}: ${verbo}: ${sim.map(l => l.q.banco).join(', ')}.`);
+  for (const l of sim) out.push(`BANCO: ${l.q.banco} | ${l.texto} [${sidDe(l.q)}]`);
+  return out.join('\n');
+}
 async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, history = [], signal, onHits, onPartial, onStep }) {
   if (!S.sample && S.samplePromise) await S.samplePromise;
   ctx = { banco: '', convenio: '', operacao: '', ...ctx };
@@ -1069,6 +1205,16 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
   const key = image ? null : [kind, S.mode, norm(question), filterBank, semMaterial, ctx.convenio, ctx.operacao, norm(prevQ), dataVer()].join('|');
   if (key) { const c = cacheGet(key); if (c) return { ...c, cached: true }; }
   const numbered = (a) => a.fontes.map((sid, i) => ({ ...srcMap.get(sid), n: i + 1 }));
+  // Portabilidade com banco de origem (ou "port pura"): resposta direta pela conferência dos quadros, sem depender da IA.
+  if (kind === 'chat' && !image) {
+    const cp = conferirPortabilidade(question);
+    if (cp && cp.linhas.length) {
+      S._srcMapAtual = srcMap;
+      const answer = buildAnswer(respostaPortabilidade(cp, add), srcMap, true, question);
+      if (answer.status === 'interpretacao') answer.status = 'confirmada';
+      return { answer, fontes: numbered(answer), imgText: '' };
+    }
+  }
   if (!S.sample && filterBank) {
     // Pergunta sobre um banco: se o assunto perguntado bate mais com uma linha suspensa do que com as regras válidas, responde que está suspenso.
     const sp = suspensoNoBanco(question, filterBank, hitsT);
