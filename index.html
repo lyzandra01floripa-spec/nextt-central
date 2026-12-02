@@ -130,6 +130,10 @@ body.is-home .topbar { justify-content: flex-start; }
 .nav .ntile.main .ic { background: rgba(255,255,255,.18); color: var(--accent-ink); }
 .nav .lb { font-weight: 600; font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
 .nav .count { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.nav .ntile { position: relative; }
+.nav .ntile.tem-novo { border-color: var(--green); }
+.nav .ntile.tem-novo .count { color: var(--green); font-weight: 700; }
+.nav .nbadge { position: absolute; top: 10px; right: 10px; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--green); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
 .nav .ntile.main .count { color: var(--accent-ink); opacity: .85; }
 .side-foot { margin-top: auto; padding: 12px 8px 0; font-size: 12px; color: var(--muted); }
 
@@ -395,7 +399,6 @@ details[open] > summary { margin-bottom: 8px; }
       <a class="brand" href="#inicio" aria-label="NEXTT Promotora, início"><img class="brand-logo" src="logo.png" alt="" width="34" height="34"><span class="brand-word"><b>NEX<span class="tt">TT</span></b><small>PROMOTORA</small></span></a>
       <button class="icon-btn" id="closeSide" type="button" aria-label="Fechar menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
-    <div id="navRecados"></div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot" id="sideFoot"></div>
   </aside>
@@ -1109,9 +1112,10 @@ function renderNav(route) {
   const map = { documento: 'base', banco: 'bancos', categoria: 'categorias' };
   const cur = map[top] ?? route;
   $('#nav').innerHTML = tileList().map(x => {
-    const inner = `${x.img ? `<span class="ic ic-img"><img src="${x.img}" alt="" width="34" height="34"></span>` : `<span class="ic">${svg(x.ic, 18)}</span>`}<span class="lb">${esc(x.t)}</span><span class="count">${esc(x.n)}</span>`;
+    const novos = x.id === 'recados' ? naoLidos().length : 0;
+    const inner = `${novos ? `<span class="nbadge" aria-label="${novos} recado${novos > 1 ? 's' : ''} novo${novos > 1 ? 's' : ''}">${novos}</span>` : ''}${x.img ? `<span class="ic ic-img"><img src="${x.img}" alt="" width="34" height="34"></span>` : `<span class="ic">${svg(x.ic, 18)}</span>`}<span class="lb">${esc(x.t)}</span><span class="count">${esc(x.n)}</span>`;
     const curA = cur === x.id ? 'aria-current="page"' : '';
-    return x.act ? `<button type="button" class="ntile" data-act="${x.act}" ${curA}>${inner}</button>` : `<a class="ntile ${x.main ? 'main' : ''}" href="#${x.id}" ${curA}>${inner}</a>`;
+    return x.act ? `<button type="button" class="ntile" data-act="${x.act}" ${curA}>${inner}</button>` : `<a class="ntile ${x.main ? 'main' : ''} ${novos ? 'tem-novo' : ''}" href="#${x.id}" ${curA}>${inner}</a>`;
   }).join('');
   const nT = S.index ? S.index.items.filter(i => i.kind === 'T').length : 0;
   $('#sideFoot').textContent = `${S.docs.size} documentos · ${nT} trechos pesquisáveis`;
