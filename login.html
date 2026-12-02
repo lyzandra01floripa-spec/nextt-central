@@ -53,16 +53,7 @@ footer { margin-top: 22px; font-size: 12px; color: var(--muted); text-align: cen
     <button id="b" type="submit">Continuar</button>
     <button class="link" id="trocarEmail" type="button" hidden style="margin-top:0">Usar outro e-mail</button>
   </form>
-  <form id="inst" hidden>
-    <div><label for="iCod">Código de instalação</label><input id="iCod" autocomplete="off" required></div>
-    <div><label for="iNome">Seu nome</label><input id="iNome" autocomplete="name" required></div>
-    <div><label for="iLogin">Usuário que você vai usar</label><input id="iLogin" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
-    <div><label for="iSenha">Sua senha (mínimo 8 caracteres)</label><input id="iSenha" type="password" minlength="8" autocomplete="new-password" required></div>
-    <div class="msg" id="iErr" role="alert"></div>
-    <button id="iB" type="submit">Criar acesso da proprietária</button>
-  </form>
   <p class="help" id="help">Esqueceu a senha? Peça uma nova para a responsável pela NEXTT.</p>
-  <button class="link" id="toInst" type="button">Primeira instalação</button>
 </main>
 <button class="a11y-btn a11y-login" id="a11yBtn" type="button" aria-label="Aparência: tema e tamanho das letras" aria-expanded="false" aria-controls="a11yPop" title="Tema e tamanho das letras">A<small>a</small></button>
 <style>
@@ -159,7 +150,7 @@ if (qe === 'expirado') show($('err'), 'Este acesso de teste venceu. Peça um nov
 const convite = (() => { const m = location.hash.match(/^#acesso=([A-Za-z0-9_-]+)$/); if (!m) return null; try { const j = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); return j.l && j.s ? j : null; } catch { return null; } })();
 if (convite) {
   history.replaceState(null, '', location.pathname);
-  $('st').textContent = 'Entrando com o seu link de acesso…'; $('f').hidden = true; $('toInst').hidden = true; $('help').hidden = true;
+  $('st').textContent = 'Entrando com o seu link de acesso…'; $('f').hidden = true; $('help').hidden = true;
   entrar(convite.l + '@' + DOM, convite.s).catch(x => { $('f').hidden = false; $('help').hidden = false; $('st').textContent = 'Entre com o seu e-mail corporativo.'; show($('err'), /liberado|incorretos/.test(x.message) ? 'Este link de acesso não vale mais. Peça um novo para a responsável pela NEXTT.' : x.message); });
 } else sb.auth.getSession().then(async ({ data }) => {
   if (!data.session) return;
@@ -225,22 +216,6 @@ $('f').addEventListener('submit', async e => {
     show($('err'), /incorretos/.test(x.message) ? 'E-mail ou senha incorretos.' : x.message);
     $('b').disabled = false; $('b').textContent = pronto;
   }
-});
-$('toInst').addEventListener('click', () => {
-  const inst = !$('inst').hidden;
-  $('inst').hidden = inst; $('f').hidden = !inst; $('help').hidden = !inst;
-  $('tt').textContent = inst ? 'Bem-vindo(a)!' : 'Primeira instalação';
-  $('st').textContent = inst ? 'Entre com o seu e-mail corporativo.' : 'Crie o acesso da proprietária com o código de instalação.';
-  $('toInst').textContent = inst ? 'Primeira instalação' : 'Voltar para entrar';
-});
-$('inst').addEventListener('submit', async e => {
-  e.preventDefault(); $('iErr').className = 'msg'; $('iB').disabled = true;
-  try {
-    const r = await fetch(CFG.url + '/functions/v1/equipe', { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ op: 'primeiro_acesso', codigo: $('iCod').value.trim(), nome: $('iNome').value, login: $('iLogin').value, senha: $('iSenha').value }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.message || 'Não foi possível concluir.');
-    await entrar(emailOf($('iLogin').value), $('iSenha').value);
-  } catch (x) { show($('iErr'), x.message); $('iB').disabled = false; }
 });
 </script>
 </body>
