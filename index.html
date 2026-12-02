@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <script>try{var t=localStorage.getItem('nx_tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;var z=Number(localStorage.getItem('nx_zoom'));if(z>=0.9&&z<=1.75)document.documentElement.style.setProperty('--nx-zoom',z)}catch(e){}</script>
+<meta name="nx-build" content="mx5gutcz">
+<script>(function(){try{var b='mx5gutcz';fetch(location.pathname+'?nxv='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=t.match(/name="nx-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('nx-rl')!==m[1]){sessionStorage.setItem('nx-rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <link rel="icon" href="logo.png">
 <script src="supabase.js"></script>
 <script src="config.js"></script>
@@ -1089,7 +1091,7 @@ function tileList() {
     { id: 'busca', ic: 'search', t: 'Buscar na base', n: 'Regras, códigos, trechos', act: 'focusSearch' },
     { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'O que colocar em cada campo' },
     { id: 'base', ic: 'book', t: 'Base de conhecimento', n: `${S.docs.size} doc. · ${nT} trechos` },
-    { id: 'recados', ic: 'bell', t: 'Recados operacionais', n: (S.recados || []).length ? `${S.recados.length} ativo${S.recados.length === 1 ? '' : 's'}` : 'Nenhum no momento' },
+    { id: 'recados', ic: 'bell', t: 'Recados operacionais', n: recadosResumo() },
     { id: 'bancos', ic: 'bank', t: 'Bancos', n: `${nB} com material` },
     { id: 'categorias', ic: 'tag', t: 'Categorias', n: `${(S.catalog.categorias || []).length} assuntos` },
     { id: 'tratativas', ic: 'case', t: 'Tratativas e Dúvidas', n: `${S.trats.size} registradas` },
@@ -2149,7 +2151,9 @@ S.recados = [];
 const RECADO_MAX = 20 * 1048576;
 const VISTOS = 'nx_recados_vistos';
 const lerVistos = () => { try { return JSON.parse(localStorage.getItem(VISTOS) || '[]'); } catch { return []; } };
-const marcarVistos = ids => { try { localStorage.setItem(VISTOS, JSON.stringify([...new Set([...lerVistos(), ...ids])].slice(-300))); } catch {} };
+const marcarVistos = ids => { try { localStorage.setItem(VISTOS, JSON.stringify([...new Set([...lerVistos(), ...ids])].slice(-300))); } catch {} renderNav(currentRoute); };
+const naoLidos = () => { const v = lerVistos(); return (S.recados || []).filter(r => !v.includes(r.id)); };
+function recadosResumo() { const t = (S.recados || []).length, n = naoLidos().length; return !t ? 'Nenhum no momento' : n ? `${n} novo${n > 1 ? 's' : ''} · ${t} no total` : `${t} recado${t > 1 ? 's' : ''} lido${t > 1 ? 's' : ''}`; }
 const dataBR = s => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : '');
 {
   const st = document.createElement('style');
@@ -2168,17 +2172,23 @@ const dataBR = s => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse()
 .rec-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--muted); }
 .rec-anexos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .rec-anexos .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rec-toast { position: fixed; top: 70px; right: max(16px, env(safe-area-inset-right, 0px)); z-index: 70; width: min(340px, calc(100vw - 32px)); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 27, 54, .18); padding: 12px 14px; display: grid; gap: 6px; animation: recEntra .25s ease-out; }
-.rec-toast.saindo { opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s; }
-@keyframes recEntra { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .rec-toast { animation: none; } .rec-toast.saindo { transition: none; } }
-.rec-toast-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--green); }
-.rec-toast-x { margin-left: auto; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; display: inline-grid; }
-.rec-toast-x:hover { color: var(--ink); }
-.rec-toast-t { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
-.rec-toast-p { margin: 0; font-size: 13.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.rec-toast-m { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
-.rec-toast-a { display: flex; gap: 6px; margin-top: 4px; }
+.rec-notifs { position: fixed; top: 66px; right: max(4px, calc(env(safe-area-inset-right, 0px) - 8px)); z-index: 70; width: min(380px, calc(100vw - 8px)); max-height: calc(100vh - 76px); overflow-y: auto; display: grid; gap: 10px; padding: 6px 12px 24px; }
+.rec-notif { position: relative; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 22px rgba(16, 27, 54, .10); padding: 14px 40px 14px 16px; display: grid; gap: 6px; animation: recEntra .3s ease-out; }
+.rec-notif.saindo { opacity: 0; transform: translateX(12px); transition: opacity .2s, transform .2s; }
+@keyframes recEntra { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rec-notif { animation: none; } .rec-notif.saindo { transition: none; } }
+.rec-notif-h { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+.rec-notif-h i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+.rec-notif-x { position: absolute; top: 9px; right: 9px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.rec-notif-x:hover { background: var(--bg); color: var(--ink); }
+.rec-notif-t { font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.rec-notif-p { margin: 0; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); opacity: .85; }
+.rec-notif-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.rec-notif-m button { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; text-decoration: underline; text-underline-offset: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-notif-f { display: flex; justify-content: flex-end; gap: 14px; margin-top: 2px; }
+.rec-notif-f a, .rec-notif-f button { border: 0; background: none; padding: 0; font: 600 12.5px var(--f-ui, system-ui); color: var(--accent); cursor: pointer; text-decoration: none; }
+.rec-notif-f button { color: var(--muted); }
+.rec-notif-f a:hover, .rec-notif-f button:hover { text-decoration: underline; }
 a[href="#adicionar"], [data-act="addForBank"] { display: none !important; }`;
   document.head.appendChild(st);
 }
@@ -2204,38 +2214,51 @@ function recadoCard(r, dono) {
 
 function renderRecadosMenu() {
   const box = $('#navRecados'); if (!box) return;
-  const rs = S.recados || [];
+  const rs = naoLidos(); // só os ainda não confirmados; os lidos ficam em "Recados operacionais"
   const corte = s => { s = String(s || ''); return s.length > 90 ? s.slice(0, 90) + '…' : s; };
-  box.innerHTML = rs.length ? `<section class="rec-menu" aria-label="Recados do dia">
-    <div class="rec-menu-h">${svg('bell', 15)} Recados do dia <span class="rec-n">${rs.length}</span></div>
+  box.innerHTML = rs.length ? `<section class="rec-menu" aria-label="Recados novos">
+    <div class="rec-menu-h">${svg('bell', 15)} Recados novos <span class="rec-n">${rs.length}</span></div>
     ${rs.slice(0, 4).map(r => `<a class="rec-item" href="#recados"><b>${esc(r.titulo)}</b><span>${esc(corte(r.assunto))}</span></a>`).join('')}
     ${rs.length > 4 ? `<a class="rec-mais" href="#recados">Ver todos (${rs.length})</a>` : ''}
   </section>` : '';
 }
 
-// Aviso discreto no canto superior direito (não bloqueia a tela).
+// Notificações delicadas no canto superior direito, com a mensagem inteira.
 function mostrarPopupRecados() {
-  if (S.mustChange || $('#recToast')) return;
+  if (S.mustChange) return;
   const vistos = lerVistos();
-  const novos = (S.recados || []).filter(r => !vistos.includes(r.id));
+  let box = $('#recNotifs');
+  const jaNaTela = box ? [...box.querySelectorAll('[data-rec]')].map(e => e.dataset.rec) : [];
+  const novos = (S.recados || []).filter(r => !vistos.includes(r.id) && !jaNaTela.includes(r.id)).slice(0, 5);
   if (!novos.length) return;
-  const r = novos[0];
-  const resumo = String(r.assunto || '').replace(/\s+/g, ' ').trim();
-  const nAnexos = (r.anexos || []).length;
-  const el = document.createElement('aside');
-  el.id = 'recToast'; el.className = 'rec-toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-  el.innerHTML = `
-    <div class="rec-toast-h">${svg('bell', 14)} <span>${novos.length > 1 ? `${novos.length} novos recados` : 'Novo recado'}</span>
-      <button type="button" class="rec-toast-x" aria-label="Fechar aviso">${svg('x', 15)}</button></div>
-    <b class="rec-toast-t">${esc(r.titulo)}</b>
-    <p class="rec-toast-p">${esc(resumo)}</p>
-    ${r.dataMaterial || nAnexos ? `<div class="rec-toast-m">${r.dataMaterial ? `Material de ${esc(dataBR(r.dataMaterial))}` : ''}${r.dataMaterial && nAnexos ? ' · ' : ''}${nAnexos ? `${svg('clip', 12)} ${nAnexos} anexo${nAnexos > 1 ? 's' : ''}` : ''}</div>` : ''}
-    <div class="rec-toast-a"><a class="btn btn-sm btn-primary" href="#recados">Ver recado${novos.length > 1 ? 's' : ''}</a><button type="button" class="btn btn-sm btn-ghost rec-toast-ok">Ok</button></div>`;
-  document.body.appendChild(el);
-  const fechar = () => { marcarVistos(novos.map(x => x.id)); el.classList.add('saindo'); setTimeout(() => el.remove(), 200); };
-  el.querySelector('.rec-toast-x').onclick = fechar;
-  el.querySelector('.rec-toast-ok').onclick = fechar;
-  el.querySelector('a').addEventListener('click', fechar);
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'recNotifs'; box.className = 'rec-notifs';
+    box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Recados operacionais'); box.setAttribute('aria-live', 'polite');
+    document.body.appendChild(box);
+  }
+  for (const r of novos.slice().reverse()) {
+    const quando = r.criadoEm ? new Date(r.criadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    const anexos = (r.anexos || []).map((a, i) => `<button type="button" data-act="recAnexo" data-id="${esc(r.id)}" data-i="${i}">${svg('clip', 12)} ${esc(a.nome)}</button>`).join('');
+    const el = document.createElement('article');
+    el.className = 'rec-notif'; el.dataset.rec = r.id;
+    el.innerHTML = `
+      <div class="rec-notif-h"><i aria-hidden="true"></i> Recado operacional${quando ? ` · ${esc(quando)}` : ''}</div>
+      <button type="button" class="rec-notif-x" aria-label="Fechar recado">${svg('x', 15)}</button>
+      <div class="rec-notif-t">${esc(r.titulo)}</div>
+      <p class="rec-notif-p">${esc(r.assunto)}</p>
+      ${r.dataMaterial || anexos ? `<div class="rec-notif-m">${r.dataMaterial ? `<span>Material atualizado em ${esc(dataBR(r.dataMaterial))}</span>` : ''}${anexos}</div>` : ''}
+      <div class="rec-notif-f"><a href="#recados">Ver recados</a><button type="button" class="rec-notif-ok">Entendi</button></div>`;
+    const fechar = () => {
+      marcarVistos([r.id]);
+      el.classList.add('saindo');
+      setTimeout(() => { el.remove(); if (!box.children.length) box.remove(); }, 200);
+    };
+    el.querySelector('.rec-notif-x').onclick = fechar;
+    el.querySelector('.rec-notif-ok').onclick = fechar;
+    el.querySelector('a').addEventListener('click', fechar);
+    box.prepend(el);
+  }
 }
 
 function vRecados() {
