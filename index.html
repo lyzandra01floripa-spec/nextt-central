@@ -1159,9 +1159,12 @@ function highlightEsc(escapedText, q) {
 
 /* ---- Sugestões enquanto digita ---- */
 const liveHits = new Map();
+// Sugestões "Na base" enquanto a pessoa digita: desligadas a pedido da NEXTT (a pessoa só vê a resposta depois de enviar).
+const SUGESTOES_AO_DIGITAR = false;
 function bindLiveSuggest(input, box, ctxFn = () => ({})) {
   let t;
   const hide = () => { box.hidden = true; box.innerHTML = ''; };
+  if (!SUGESTOES_AO_DIGITAR) return hide;
   input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => {
     const q = input.value.trim();
     if (q.length < 3 || !S.index) return hide();
