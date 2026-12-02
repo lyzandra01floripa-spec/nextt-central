@@ -2020,12 +2020,21 @@ No primeiro acesso, o sistema pede para você criar a sua própria senha.
 Dica: salve o site nos favoritos do navegador.
 
 Uso interno NEXTT. Não repasse este acesso, prints ou informações do sistema.`;
+const conviteEmailMsg = (nome, email) => `Olá${nome ? ', ' + nome : ''}! Seu acesso à Central Operacional NEXTT foi liberado.
+
+Site: ${location.origin + location.pathname.replace(/[^/]*$/, '')}
+E-mail: ${email}
+
+No primeiro acesso, digite o seu e-mail corporativo e crie a sua própria senha.
+Dica: salve o site nos favoritos do navegador.
+
+Uso interno NEXTT. Não repasse este acesso, prints ou informações do sistema.`;
 function mostrarConvite(nome, login, senha) {
-  const t = conviteMsg(nome, login, senha);
+  const t = senha ? conviteMsg(nome, login, senha) : conviteEmailMsg(nome, login);
   const box = $('#eqConvite'); if (!box) return;
   box.innerHTML = `<div class="panel" style="border-color:var(--green)">
     <div class="panel-head"><h2>Acesso de ${esc(nome || login)} pronto</h2></div>
-    <p class="small muted" style="margin:0 0 8px">Mande esta mensagem para a pessoa. A senha provisória aparece só agora; se perder, gere uma nova.</p>
+    <p class="small muted" style="margin:0 0 8px">${senha ? 'Mande esta mensagem para a pessoa. A senha provisória aparece só agora; se perder, gere uma nova.' : 'Mande esta mensagem para a pessoa. Ela cria a própria senha no primeiro acesso. Faça isso logo: até ela criar, quem digitar este e-mail no site pode criar a senha.'}</p>
     <div class="field"><textarea id="eqTxt" rows="10" style="min-height:220px">${esc(t)}</textarea></div>
     <div class="row" style="margin-top:10px">
       <button class="btn btn-primary" type="button" data-act="eqCopy">${svg('copy', 15)} Copiar mensagem</button>
@@ -2035,9 +2044,10 @@ function mostrarConvite(nome, login, senha) {
 }
 async function eqAcao(body, nome, login) {
   try {
+    if (body.op === 'reset' && /@nexttpromotora\.com$/i.test(login || '') && !confirm('Apagar a senha de ' + (nome || login) + '? No próximo acesso, a pessoa entra com o e-mail e cria uma senha nova.')) return;
     if (body.op === 'ativo' && !body.ativo && !confirm('Tirar o acesso desta pessoa? Ela não consegue mais entrar até você reativar.')) return;
     const j = await apiJ('/api/users', body);
-    if (body.op === 'reset') mostrarConvite(nome, login, j.senha);
+    if (body.op === 'reset') { mostrarConvite(nome, login, j.senha); carregarEquipe(); }
     else { toast(body.ativo ? 'Acesso reativado' : 'Acesso removido'); vEquipe(); }
   } catch (e) { toast(e.message); }
 }
@@ -2045,16 +2055,16 @@ async function vEquipe() {
   if (!S.isOwner) { view().innerHTML = '<div class="empty">Esta área é visível apenas para a proprietária.</div>'; return; }
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Equipe · visível só para você</div><h1>Equipe e acessos</h1>
-      <p>Crie o login de cada pessoa, mande a mensagem pronta e tire o acesso quando precisar. Só quem tem login entra no site.</p></div></div>
+      <p>Libere o e-mail corporativo de cada pessoa, mande a mensagem pronta e tire o acesso quando precisar. Só e-mails @nexttpromotora.com liberados aqui entram no site.</p></div></div>
     <div class="grid2">
       <section class="panel">
         <div class="panel-head"><h2>Novo acesso</h2></div>
         <form id="eqForm" class="form-grid">
           <div class="field"><label for="eqNome">Nome</label><input id="eqNome" required autocomplete="off" placeholder="Ex.: Ana Souza"></div>
-          <div class="field"><label for="eqLogin">Usuário (e-mail ou apelido)</label><input id="eqLogin" required autocomplete="off" placeholder="ana.souza"></div>
-          <div class="span-all"><button class="btn btn-primary" type="submit">${svg('plus', 15)} Criar acesso</button></div>
+          <div class="field"><label for="eqLogin">E-mail corporativo</label><input id="eqLogin" type="email" required autocomplete="off" placeholder="nome@nexttpromotora.com" pattern="[A-Za-z0-9._%+\-]+@[Nn][Ee][Xx][Tt][Tt][Pp][Rr][Oo][Mm][Oo][Tt][Oo][Rr][Aa]\.[Cc][Oo][Mm]" title="Use um e-mail terminado em @nexttpromotora.com"></div>
+          <div class="span-all"><button class="btn btn-primary" type="submit">${svg('plus', 15)} Liberar acesso</button></div>
         </form>
-        <p class="small muted" style="margin:12px 0 0">O sistema cria uma senha provisória e monta a mensagem para você enviar. No primeiro acesso, a pessoa troca a senha.</p>
+        <p class="small muted" style="margin:12px 0 0">Só e-mails @nexttpromotora.com. A pessoa entra no site com esse e-mail e cria a própria senha no primeiro acesso.</p>
       </section>
       <div id="eqConvite"></div>
     </div>
@@ -2101,9 +2111,9 @@ async function carregarEquipe() {
   try {
     const { users } = await apiJ('/api/users');
     box.innerHTML = `<div class="tbl" style="border:0;margin:0"><table>
-      <tr><td>Pessoa</td><td>Usuário</td><td>Último login</td><td></td></tr>
+      <tr><td>Pessoa</td><td>E-mail / usuário</td><td>Último login</td><td></td></tr>
       ${users.map(u => `<tr style="${u.ativo ? '' : 'opacity:.55'}"><td><strong>${esc(u.name || u.login)}</strong>${u.role === 'admin' ? ' <span class="chip">proprietária</span>' : ''}${u.ativo ? '' : ' <span class="chip">sem acesso</span>'}${u.expira ? (Date.parse(u.expira) > Date.now() ? ' <span class="chip">teste até ' + esc(fmtDateTime(u.expira)) + '</span>' : ' <span class="chip">teste vencido</span>') : ''}</td>
-        <td>${esc(u.login)}</td><td>${u.ultimo_login ? esc(fmtDateTime(u.ultimo_login)) : '<span class="muted">nunca entrou</span>'}</td>
+        <td>${esc(u.login)}</td><td>${u.aguardando ? '<span class="muted">ainda não criou a senha</span>' : u.ultimo_login ? esc(fmtDateTime(u.ultimo_login)) : '<span class="muted">nunca entrou</span>'}</td>
         <td style="text-align:right;white-space:nowrap">${u.id === S.uid ? '' : `${u.expira ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="eqReset" data-id="${esc(u.id)}" data-nome="${esc(u.name || '')}" data-login="${esc(u.login)}">Nova senha</button>`}
           <button class="btn btn-sm ${u.ativo ? 'btn-ghost' : ''}" type="button" data-act="eqAtivo" data-id="${esc(u.id)}" data-v="${u.ativo ? '0' : '1'}">${u.ativo ? 'Tirar acesso' : 'Reativar'}</button>`}</td></tr>`).join('')}
     </table></div>`;

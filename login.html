@@ -44,12 +44,14 @@ footer { margin-top: 22px; font-size: 12px; color: var(--muted); text-align: cen
   <img class="logo" src="logo.png" alt="NEXTT Time Operacional" width="112" height="112">
   <div class="eyebrow">Central Operacional</div>
   <h1 id="tt">Bem-vindo(a)!</h1>
-  <p class="sub" id="st">Entre com o usuário e a senha que você recebeu.</p>
+  <p class="sub" id="st">Entre com o seu e-mail corporativo.</p>
   <form id="f" autocomplete="on">
-    <div><label for="login">Usuário</label><input id="login" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
-    <div><label for="senha">Senha</label><input id="senha" name="password" type="password" autocomplete="current-password" required></div>
+    <div><label for="login">E-mail corporativo</label><input id="login" name="username" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nome@nexttpromotora.com" required></div>
+    <div id="boxSenha" hidden><label for="senha" id="lblSenha">Senha</label><input id="senha" name="password" type="password" autocomplete="current-password"></div>
+    <div id="boxSenha2" hidden><label for="senha2">Repita a senha</label><input id="senha2" type="password" autocomplete="new-password"></div>
     <div class="msg" id="err" role="alert"></div>
-    <button id="b" type="submit">Entrar</button>
+    <button id="b" type="submit">Continuar</button>
+    <button class="link" id="trocarEmail" type="button" hidden style="margin-top:0">Usar outro e-mail</button>
   </form>
   <form id="inst" hidden>
     <div><label for="iCod">Código de instalação</label><input id="iCod" autocomplete="off" required></div>
@@ -158,7 +160,7 @@ const convite = (() => { const m = location.hash.match(/^#acesso=([A-Za-z0-9_-]+
 if (convite) {
   history.replaceState(null, '', location.pathname);
   $('st').textContent = 'Entrando com o seu link de acesso…'; $('f').hidden = true; $('toInst').hidden = true; $('help').hidden = true;
-  entrar(convite.l + '@' + DOM, convite.s).catch(x => { $('f').hidden = false; $('help').hidden = false; $('st').textContent = 'Entre com o usuário e a senha que você recebeu.'; show($('err'), /liberado|incorretos/.test(x.message) ? 'Este link de acesso não vale mais. Peça um novo para a responsável pela NEXTT.' : x.message); });
+  entrar(convite.l + '@' + DOM, convite.s).catch(x => { $('f').hidden = false; $('help').hidden = false; $('st').textContent = 'Entre com o seu e-mail corporativo.'; show($('err'), /liberado|incorretos/.test(x.message) ? 'Este link de acesso não vale mais. Peça um novo para a responsável pela NEXTT.' : x.message); });
 } else sb.auth.getSession().then(async ({ data }) => {
   if (!data.session) return;
   const { data: m } = await sb.from('membros').select('ativo, expira').eq('user_id', data.session.user.id).maybeSingle();
@@ -173,16 +175,62 @@ async function entrar(email, senha) {
   await sb.rpc('registrar_login');
   location.href = m.trocar_senha ? './#senha' : './';
 }
+/* Entrada em duas etapas: 1) e-mail; 2) senha (ou, no primeiro acesso, criar a senha). */
+const CORP = 'nexttpromotora.com';
+const ehCorp = e => /^[a-z0-9._%+-]+@nexttpromotora\.com$/.test(e);
+let etapa = 'email';
+function irPara(nova) {
+  etapa = nova;
+  const criar = nova === 'criar';
+  $('boxSenha').hidden = nova === 'email'; $('boxSenha2').hidden = !criar;
+  $('senha').required = nova !== 'email'; $('senha2').required = criar;
+  $('senha').minLength = criar ? 8 : 0;
+  $('senha').autocomplete = criar ? 'new-password' : 'current-password';
+  $('lblSenha').textContent = criar ? 'Crie sua senha (mínimo 8 caracteres)' : 'Senha';
+  $('login').readOnly = nova !== 'email'; $('trocarEmail').hidden = nova === 'email';
+  $('tt').textContent = criar ? 'Primeiro acesso' : 'Bem-vindo(a)!';
+  $('st').textContent = criar ? 'Crie a senha que você vai usar para entrar com este e-mail.' : nova === 'senha' ? 'Digite a sua senha.' : 'Entre com o seu e-mail corporativo.';
+  $('b').textContent = criar ? 'Criar senha e entrar' : nova === 'senha' ? 'Entrar' : 'Continuar';
+  $('b').disabled = false;
+  if (nova === 'email') { $('senha').value = ''; $('senha2').value = ''; $('login').focus(); } else $('senha').focus();
+}
+$('trocarEmail').addEventListener('click', () => { $('err').className = 'msg'; irPara('email'); });
 $('f').addEventListener('submit', async e => {
-  e.preventDefault(); $('err').className = 'msg'; $('b').disabled = true; $('b').textContent = 'Entrando…';
-  try { await entrar(emailOf($('login').value), $('senha').value); }
-  catch (x) { show($('err'), x.message); $('b').disabled = false; $('b').textContent = 'Entrar'; }
+  e.preventDefault(); $('err').className = 'msg';
+  const login = $('login').value.trim().toLowerCase();
+  const pronto = $('b').textContent;
+  $('b').disabled = true;
+  try {
+    if (etapa === 'email') {
+      // Sem "@": usuário antigo (proprietária). Com "@": só o domínio corporativo.
+      if (login.includes('@') && !ehCorp(login)) throw new Error('Use o seu e-mail corporativo @' + CORP + '.');
+      if (!login.includes('@')) { irPara('senha'); return; }
+      $('b').textContent = 'Verificando…';
+      const r = await fetch(CFG.url + '/functions/v1/equipe', { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ op: 'status', email: login }) });
+      const j = await r.json().catch(() => ({}));
+      irPara(j.estado === 'criar_senha' ? 'criar' : 'senha');
+      return;
+    }
+    if (etapa === 'criar') {
+      if ($('senha').value.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+      if ($('senha').value !== $('senha2').value) throw new Error('As duas senhas não são iguais.');
+      $('b').textContent = 'Criando…';
+      const r = await fetch(CFG.url + '/functions/v1/equipe', { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ op: 'criar_senha', email: login, senha: $('senha').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.message || 'Não foi possível criar a senha.');
+    }
+    $('b').textContent = 'Entrando…';
+    await entrar(emailOf(login), $('senha').value);
+  } catch (x) {
+    show($('err'), /incorretos/.test(x.message) ? 'E-mail ou senha incorretos.' : x.message);
+    $('b').disabled = false; $('b').textContent = pronto;
+  }
 });
 $('toInst').addEventListener('click', () => {
   const inst = !$('inst').hidden;
   $('inst').hidden = inst; $('f').hidden = !inst; $('help').hidden = !inst;
   $('tt').textContent = inst ? 'Bem-vindo(a)!' : 'Primeira instalação';
-  $('st').textContent = inst ? 'Entre com o usuário e a senha que você recebeu.' : 'Crie o acesso da proprietária com o código de instalação.';
+  $('st').textContent = inst ? 'Entre com o seu e-mail corporativo.' : 'Crie o acesso da proprietária com o código de instalação.';
   $('toInst').textContent = inst ? 'Primeira instalação' : 'Voltar para entrar';
 });
 $('inst').addEventListener('submit', async e => {
