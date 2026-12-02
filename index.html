@@ -880,7 +880,7 @@ function buildPrompt({ question, kind, ctx, sources, history, imgText, detailed,
   const ci = conferirIdade(question, sources);
   const conferencia = ci ? `CONFERÊNCIA AUTOMÁTICA DE IDADE (já calculada, confie nela): cliente de ${ci.idade} anos.\n` + [...ci.porBanco].map(([b, v]) => `- ${b}: faixa ${v.min ? v.min + ' a ' : 'até '}${v.max} anos → ${v.cabe ? 'CABE' : 'NÃO CABE'} [${v.sid}]`).join('\n') + `\nResponda só com os bancos marcados CABE (se nenhum, diga que nenhum banco da base atende essa idade).\n\n` : '';
   const ctxTxt = [ctx.banco, ctx.convenio, ctx.operacao].filter(Boolean).join(' · ');
-  const dig = kind === 'digitacao' ? `\nO USUÁRIO ESTÁ DIGITANDO UMA PROPOSTA e quer saber o que colocar em um campo ou opção do sistema (Front360, Função, FrontCredit, Meu Mercantil etc.). Para cada campo/opção perguntado use uma linha CAMPO com o nome exato como aparece na tela e o valor/opção exato do roteiro (código, regra, formato, exemplo). Se o valor muda por convênio e o convênio não foi informado, use uma linha CAMPO por convênio, ex.: 'Empregador (INSS) | 033101 INSS PORT'. Se a pergunta for sobre a sequência de telas, use PASSO. Se o campo não aparece nas fontes, diga que não consta no roteiro (STATUS: nao_localizada).\n` : '';
+  const dig = kind === 'digitacao' ? `\nO USUÁRIO ESTÁ DIGITANDO UMA PROPOSTA e quer saber o que colocar em um campo ou opção do sistema (Front360, Função, FrontCredit, Meu Mercantil etc.). Para cada campo/opção perguntado use uma linha CAMPO com o nome exato como aparece na tela e o valor/opção exato do roteiro (código, regra, formato, exemplo). Se o valor muda por convênio e o convênio não foi informado, use uma linha CAMPO por convênio, ex.: 'Empregador (INSS) | 033101 INSS PORT'. Se a pergunta for sobre a sequência de telas, use PASSO. Se o campo não aparece nas fontes, diga que não consta no roteiro (STATUS: nao_localizada).\nSe o usuário mandou PRINT ou ARQUIVO: identifique o sistema/banco, a tela, o campo, o status ou a mensagem de erro que aparece e explique, pelas fontes, o que significa e o que fazer (o que corrigir, o que preencher, qual o próximo passo). Se o print mostra algo preenchido diferente do roteiro, avise numa linha ATENCAO. Perguntas gerais sobre digitação (documentos, formalização, link, status, pendência) também valem: responda pelas fontes do banco.\n` : '';
   const trat = kind === 'tratativa' ? `\nESTA É UMA SITUAÇÃO REAL (tratativa): compare com as tratativas [C#] parecidas e os roteiros [T#] do banco; diga se existe orientação para o caso e se ela está confirmada em roteiro, registrada em tratativa ou é só interpretação. Pode usar até 6 PASSO.\n` : '';
   return `Você é a assistente operacional da NEXTT, promotora de crédito consignado. A equipe pergunta do jeito que fala no dia a dia, sem termos técnicos e às vezes com erros de digitação ("porta 92?", "qual banco pega invalidez", "c6 faz refin?"). Entenda a intenção, procure a resposta nas FONTES e responda como numa conversa: direto ao ponto, com palavras simples.
 
@@ -916,7 +916,7 @@ ESCLARECER: pergunta curta, só se faltar um dado essencial
 SUGESTAO: próxima pergunta realmente útil   (máx. 2, opcional)
 STATUS: confirmada | tratativa | interpretacao | nao_localizada | divergente
 
-${ctxTxt ? `CONTEXTO ATIVO DA CONVERSA: ${ctxTxt}. Perguntas curtas ou de continuação ("e se tiver 23?", "aceita cartão magnético?") referem-se a esse contexto e à pergunta anterior, mudando só o que foi dito.\n` : ''}${history.length ? 'CONVERSA ANTERIOR:\n' + history.map(h => `P: ${h.q}\nR: ${h.a}`).join('\n') + '\n\n' : ''}${imgText ? `TEXTO LIDO NO PRINT DO USUÁRIO:\n${imgText}\n\n` : ''}${conferencia}FONTES:
+${ctxTxt ? `CONTEXTO ATIVO DA CONVERSA: ${ctxTxt}. Perguntas curtas ou de continuação ("e se tiver 23?", "aceita cartão magnético?") referem-se a esse contexto e à pergunta anterior, mudando só o que foi dito.\n` : ''}${history.length ? 'CONVERSA ANTERIOR:\n' + history.map(h => `P: ${h.q}\nR: ${h.a}`).join('\n') + '\n\n' : ''}${imgText ? `TEXTO LIDO NO PRINT/ARQUIVO DO USUÁRIO:\n${imgText}\n\n` : ''}${conferencia}FONTES:
 ${sources.length ? sourcesBlock(sources) : '(nenhuma fonte encontrada)'}
 
 PERGUNTA: ${question}`;
@@ -1174,24 +1174,28 @@ function respostaPortabilidade(cp, add) {
   for (const l of sim) out.push(`BANCO: ${l.q.banco} | ${l.texto} [${sidDe(l.q)}]`);
   return out.join('\n');
 }
-async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, history = [], signal, onHits, onPartial, onStep }) {
+async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, images = [], fileText = '', history = [], signal, onHits, onPartial, onStep }) {
+  const imgs = images && images.length ? images : (image ? [image] : []);
   if (!S.sample && S.samplePromise) await S.samplePromise;
   ctx = { banco: '', convenio: '', operacao: '', ...ctx };
   if (kind === 'chat' && isDigitacao(question)) kind = 'digitacao';
   const detailed = S.mode === 'detalhado' || kind === 'tratativa';
   const lim = await getLimits();
   let imgText = '';
-  if (image && lim?.images) {
-    onStep?.('Lendo o print');
+  if (imgs.length && lim?.images) {
+    onStep?.(imgs.length > 1 ? `Lendo os ${imgs.length} prints` : 'Lendo o print');
     try {
-      const r = await S.sample('Transcreva em poucas linhas os textos relevantes desta imagem de sistema bancário (status, códigos, mensagens de erro, banco, convênio, valores). Só a transcrição.', { images: [image], modelTier: 'quick', signal, cache: false });
-      imgText = r.text.slice(0, 1200);
+      const r = await S.sample('Transcreva em poucas linhas os textos relevantes ' + (imgs.length > 1 ? 'destas imagens' : 'desta imagem') + ' de sistema bancário (nome do sistema/banco, tela, campos e o que está preenchido, status, códigos, mensagens de erro, convênio, valores). Só a transcrição.', { images: imgs.slice(0, 4), modelTier: 'quick', signal, cache: false });
+      imgText = r.text.slice(0, imgs.length > 1 ? 2400 : 1200);
     } catch (e) { if (e?.code === 'cancelled') throw e; }
   }
+  if (fileText) imgText = (imgText ? imgText + '\n\n' : '') + 'CONTEÚDO DO ARQUIVO ENVIADO:\n' + fileText.slice(0, 6000);
+  // Sem banco escolhido: tenta identificar o banco pelo print/arquivo.
+  if (!ctx.banco && imgText) { const bs = detectBancos(imgText).filter(hasDocs); if (bs.length === 1) ctx.banco = bs[0]; }
   const prevQ = history.length ? history[history.length - 1].q : '';
   const filterBank = hasDocs(ctx.banco) ? ctx.banco : '';
   const semMaterial = ctx.banco && !filterBank ? ctx.banco : '';
-  let rq = `${question} ${imgText} ${ctx.convenio} ${ctx.operacao}`;
+  let rq = `${question} ${imgText.slice(0, 1500)} ${ctx.convenio} ${ctx.operacao}`;
   if (toks(question).length < 6 && prevQ) rq += ' ' + prevQ;
   let hitsT = search(rq, { banco: filterBank, kinds: ['T'], limit: detailed ? 14 : 8 });
   // "Qual banco faz/aceita X?" sem banco definido: pega os melhores trechos de CADA banco, para nenhum banco válido ficar de fora.
@@ -1226,11 +1230,11 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
     const s = sourceFromItem(it, sid); s.key = it.key; s.texto = s.texto.slice(0, maxLen); srcMap.set(sid, s); return s;
   };
   hitsT.forEach(h => add(h.it)); hitsC.forEach(h => add(h.it)); hitsS.forEach(h => add(h.it));
-  const key = image ? null : [kind, S.mode, norm(question), filterBank, semMaterial, ctx.convenio, ctx.operacao, norm(prevQ), dataVer()].join('|');
+  const key = imgs.length || fileText ? null : [kind, S.mode, norm(question), filterBank, semMaterial, ctx.convenio, ctx.operacao, norm(prevQ), dataVer()].join('|');
   if (key) { const c = cacheGet(key); if (c) return { ...c, cached: true }; }
   const numbered = (a) => a.fontes.map((sid, i) => ({ ...srcMap.get(sid), n: i + 1 }));
   // Portabilidade com banco de origem (ou "port pura"): resposta direta pela conferência dos quadros, sem depender da IA.
-  if (kind === 'chat' && !image) {
+  if (kind === 'chat' && !imgs.length && !fileText) {
     const cp = conferirPortabilidade(question);
     if (cp && cp.linhas.length) {
       S._srcMapAtual = srcMap;
@@ -1270,7 +1274,7 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, h
       },
     }];
   } else opts.cache = false;
-  if (image && lim?.images) opts.images = [image];
+  if (imgs.length && lim?.images) opts.images = imgs.slice(0, 4);
   let r;
   try { r = await S.sample(prompt, opts); }
   catch (e) {
@@ -1397,7 +1401,7 @@ function bindLiveSuggest(input, box, ctxFn = () => ({})) {
    Navegação
    ========================================================= */
 const NAV = [
-  ['inicio', 'Início', 'home'], ['assistente', 'Assistente', 'chat'], ['base', 'Base de conhecimento', 'book'], ['bancos', 'Bancos', 'bank'],
+  ['inicio', 'Início', 'home'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['bancos', 'Bancos', 'bank'],
   ['categorias', 'Categorias', 'tag'], ['tratativas', 'Tratativas e Dúvidas', 'case'], ['historico', 'Histórico', 'clock'], ['favoritos', 'Favoritos', 'star'],
 ];
 function tileList() {
@@ -1407,7 +1411,7 @@ function tileList() {
     { id: 'inicio', ic: 'home', t: 'Início', n: 'Tela de boas-vindas' },
     { id: 'assistente', ic: 'chat', img: 'assistente.png', t: 'Assistente', n: 'Perguntar agora', main: true },
     { id: 'busca', ic: 'search', t: 'Buscar na base', n: 'Regras, códigos, trechos', act: 'focusSearch' },
-    { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'O que colocar em cada campo' },
+    { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'Assistente: pergunte, mande print ou arquivo' },
     { id: 'base', ic: 'book', t: 'Base de conhecimento', n: `${S.docs.size} doc. · ${nT} trechos` },
     { id: 'recados', ic: 'bell', t: 'Recados operacionais', n: recadosResumo() },
     { id: 'bancos', ic: 'bank', t: 'Bancos', n: `${nB} com material` },
@@ -1586,37 +1590,159 @@ function vBusca() {
 }
 
 /* ---------- Ajuda na digitação ---------- */
-const DIG = { banco: '', operacao: '' };
+const DIG = { banco: '', operacao: '', msgs: [], files: [], busy: false, ctl: null };
 function vDigitacao() {
   const banks = bankStats().filter(b => b.docs).map(b => b.nome).sort();
   if (!DIG.banco && S.chat.ctx.banco && banks.includes(S.chat.ctx.banco)) DIG.banco = S.chat.ctx.banco;
   view().innerHTML = `
-    <div class="page-head"><div><div class="eyebrow">Ajuda na digitação</div><h1>O que colocar em cada campo</h1>
-      <p>Escolha o banco e pergunte sobre o campo ou opção que está preenchendo. A resposta vem do roteiro, campo por campo.</p></div></div>
-    <section class="panel" style="margin-bottom:16px">
-      <div class="form-grid" style="margin-bottom:12px">
-        <div class="field"><label for="dgBanco">Banco</label><select id="dgBanco"><option value="">Escolha o banco</option>${banks.map(b => `<option ${DIG.banco === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
-        <div class="field"><label for="dgOp">Operação (opcional)</label><select id="dgOp"><option value="">Todas</option>${(S.catalog.operacoes || []).map(o => `<option ${DIG.operacao === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+    <div class="chat-wrap" id="digWrap">
+      <div class="chat-head">
+        <div class="row" style="min-width:0;flex-wrap:nowrap;gap:12px"><img class="chat-av" src="assistente.png" alt="" width="44" height="44"><div style="min-width:0"><div class="eyebrow">Ajuda na digitação</div><h1>Assistente de digitação</h1></div></div>
+        <div class="row">
+          <select id="dgBanco" aria-label="Banco" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><option value="">Banco: identificar pela pergunta/print</option>${banks.map(b => `<option ${DIG.banco === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
+          <select id="dgOp" aria-label="Operação" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><option value="">Todas as operações</option>${(S.catalog.operacoes || []).map(o => `<option ${DIG.operacao === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+          <button class="btn btn-sm" type="button" id="dgNew">${svg('plus', 15)} Nova conversa</button>
+        </div>
       </div>
-      <form class="welcome-ask" id="dgAsk" style="width:100%;margin:0">
-        <input id="dgQ" type="text" autocomplete="off" placeholder="Ex.: o que coloco em Empregador? · Parcela De e Até · ISPB · senha 1 · qual regra seleciono?" aria-label="Qual campo ou opção?">
-        <button type="submit" aria-label="Perguntar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <details class="panel" style="margin-bottom:14px"><summary class="tiles-title" style="cursor:pointer;margin:0">Telas e passo a passo de digitação ${DIG.banco ? '· ' + esc(DIG.banco) : ''}</summary><div class="dig-steps" data-live="digList" style="margin-top:10px"></div></details>
+      <div class="msgs" id="dgMsgs"></div>
+      <form class="composer" id="dgForm">
+        <div class="composer-box">
+          <textarea id="dgQ" rows="1" placeholder="Pergunte sobre a digitação ou mande um print / arquivo…" aria-label="Sua pergunta sobre digitação"></textarea>
+          <div id="dgAtt" class="row" style="gap:6px"></div>
+          <div class="composer-row">
+            <div class="composer-opts">
+              <button class="icon-btn" type="button" id="dgClip" title="Anexar print ou arquivo" aria-label="Anexar print ou arquivo">${svg('clip', 18)}</button>
+              <span class="small muted">Print (imagem), PDF ou texto · pode colar o print com Ctrl+V</span>
+            </div>
+            <button class="btn btn-primary" id="dgSend" type="submit">Enviar</button>
+          </div>
+        </div>
+        <input type="file" id="dgFile" hidden multiple accept="image/*,.pdf,application/pdf,.txt,.csv,.md,text/plain">
+        <div class="small muted" style="margin-top:6px">Enter envia · Shift+Enter quebra linha. Antes de mandar print, cubra dados pessoais do cliente.</div>
       </form>
-      <div class="live-sug" id="dgSug" hidden style="margin-top:8px"></div>
-    </section>
-    <section><h2 class="tiles-title">Telas e passo a passo de digitação ${DIG.banco ? '· ' + esc(DIG.banco) : ''}</h2><div class="dig-steps" data-live="digList"></div></section>`;
+    </div>`;
   LIVE.digList($('[data-live="digList"]'));
-  $('#dgBanco').onchange = e => { DIG.banco = e.target.value; vDigitacao(); };
+  renderDigMsgs(); renderDigAtt(); setDigBusy();
+  $('#dgBanco').onchange = e => { DIG.banco = e.target.value; LIVE.digList($('[data-live="digList"]')); $('#digWrap summary.tiles-title').textContent = 'Telas e passo a passo de digitação' + (DIG.banco ? ' · ' + DIG.banco : ''); };
   $('#dgOp').onchange = e => { DIG.operacao = e.target.value; LIVE.digList($('[data-live="digList"]')); };
-  const inp = $('#dgQ');
-  bindLiveSuggest(inp, $('#dgSug'), () => ({ banco: DIG.banco, operacao: DIG.operacao }));
-  $('#dgAsk').addEventListener('submit', e => {
-    e.preventDefault(); const q = inp.value.trim(); if (!q) return;
-    if (!DIG.banco) return toast('Escolha o banco primeiro: cada banco tem campos diferentes.');
-    S.chat.ctx = { banco: DIG.banco, convenio: S.chat.ctx.banco === DIG.banco ? S.chat.ctx.convenio : '', operacao: DIG.operacao };
-    startQuestion(/campo|preench|coloc|selecion|digit/i.test(q) ? q : `O que coloco no campo/opção "${q}" na digitação?`);
-  });
-  inp.focus();
+  $('#dgNew').onclick = () => { if (DIG.busy) DIG.ctl?.abort(); DIG.msgs = []; DIG.files = []; renderDigMsgs(); renderDigAtt(); $('#dgQ').focus(); };
+  const ta = $('#dgQ');
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDig(); } });
+  ta.addEventListener('input', () => { ta.style.height = ''; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; });
+  ta.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addDigFiles(fs); } });
+  $('#dgForm').addEventListener('submit', e => { e.preventDefault(); sendDig(); });
+  $('#dgClip').onclick = () => $('#dgFile').click();
+  $('#dgFile').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; addDigFiles(fs); };
+  const wrap = $('#digWrap');
+  wrap.addEventListener('dragover', e => { e.preventDefault(); });
+  wrap.addEventListener('drop', e => { e.preventDefault(); addDigFiles([...(e.dataTransfer?.files || [])]); });
+  ta.focus();
+}
+const DIG_MAX_FILES = 6;
+function addDigFiles(fs) {
+  for (const f of fs) {
+    const n = (f.name || '').toLowerCase();
+    const ok = f.type.startsWith('image/') || f.type === 'application/pdf' || n.endsWith('.pdf') || f.type.startsWith('text/') || /\.(txt|csv|md)$/.test(n);
+    if (!ok) { toast(`"${f.name}" não é suportado. Envie imagem (print), PDF ou texto.`); continue; }
+    if (f.size > 15 * 1024 * 1024) { toast(`"${f.name}" é grande demais (máx. 15 MB).`); continue; }
+    if (DIG.files.length >= DIG_MAX_FILES) { toast(`Máximo de ${DIG_MAX_FILES} anexos por pergunta.`); break; }
+    DIG.files.push(f);
+  }
+  renderDigAtt();
+}
+function renderDigAtt() {
+  const b = $('#dgAtt'); if (!b) return;
+  b.innerHTML = DIG.files.map((f, i) => `<span class="att">${svg('clip', 14)} ${esc(f.name || 'print colado')} <button type="button" class="icon-btn" data-dgrm="${i}" aria-label="Remover anexo">${svg('x', 14)}</button></span>`).join('');
+  b.querySelectorAll('[data-dgrm]').forEach(x => x.onclick = () => { DIG.files.splice(+x.dataset.dgrm, 1); renderDigAtt(); });
+}
+function setDigBusy() {
+  const btn = $('#dgSend'); if (!btn) return;
+  btn.textContent = DIG.busy ? 'Parar' : 'Enviar';
+}
+function renderDigMsgs() {
+  const box = $('#dgMsgs'); if (!box) return;
+  if (!DIG.msgs.length) {
+    box.innerHTML = `<div class="chat-empty"><div class="hello"><img src="assistente.png" alt="" width="56" height="56"><div><strong>Oi! Sou a assistente de digitação.</strong><br><span class="muted">Pergunte o que colocar em um campo, qual opção escolher, o que significa um status ou erro. Pode mandar o print da tela ou um arquivo que eu identifico e explico pelo roteiro do banco.</span></div></div>
+      <div class="quick">${['O que coloco no campo Empregador?', 'Quais documentos anexar na portabilidade?', 'O que significa este erro?', 'Como reenviar o link de formalização?'].map(e => `<button type="button" class="chip chip-btn" data-dgex>${esc(e)}</button>`).join('')}</div></div>`;
+    box.querySelectorAll('[data-dgex]').forEach(x => x.onclick = () => { const t = $('#dgQ'); t.value = x.textContent; t.focus(); });
+    return;
+  }
+  box.innerHTML = DIG.msgs.map((m, i) => m.role === 'user'
+    ? `<div class="q">${esc(m.text || '')}${m.anexos?.length ? `<span class="img-tag">Anexo: ${esc(m.anexos.join(', '))}</span>` : ''}</div>`
+    : `<div class="bot-row"><img class="bot-av" src="assistente.png" alt="" width="36" height="36"><div class="bot-body">${m.pending ? `<div class="ans is-partial"><div class="thinking-line">${esc(m.step || 'Procurando no roteiro')}…</div></div>` : m.error ? `<div class="note note-warn">${esc(m.error)}</div>` : renderAnswer(m, i, 'dig')}</div></div>`).join('');
+}
+async function arquivoParaDig(f, onStep) {
+  const n = (f.name || '').toLowerCase();
+  if (f.type.startsWith('image/')) return { imgs: [f], text: '' };
+  if (f.type.startsWith('text/') || /\.(txt|csv|md)$/.test(n)) return { imgs: [], text: `[${f.name}]\n` + (await f.text()).slice(0, 8000) };
+  onStep(`Abrindo ${f.name}`);
+  const pdfjs = await loadPdfJs();
+  const pdf = await pdfjs.getDocument({ data: await f.arrayBuffer() }).promise;
+  let text = ''; const vazias = [];
+  const total = Math.min(pdf.numPages, 20);
+  for (let p = 1; p <= total; p++) {
+    onStep(`Lendo ${f.name}: página ${p} de ${total}`);
+    const page = await pdf.getPage(p);
+    const tc = await page.getTextContent();
+    let t = ''; for (const it of tc.items) { t += it.str; t += it.hasEOL ? '\n' : ' '; }
+    t = t.replace(/[ \t]+/g, ' ').trim();
+    if (t.replace(/\s/g, '').length < 40) vazias.push(page); else text += `\n[página ${p}]\n${t}`;
+  }
+  const imgs = [];
+  for (const page of vazias.slice(0, 3)) {
+    const vp = page.getViewport({ scale: 1.5 });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    imgs.push(await new Promise(r => c.toBlob(r, 'image/jpeg', .82)));
+  }
+  return { imgs, text: text ? `[${f.name}]${text}`.slice(0, 8000) : '' };
+}
+function digHistory() {
+  const h = [];
+  for (let i = 0; i < DIG.msgs.length - 1; i++) {
+    const u = DIG.msgs[i], a = DIG.msgs[i + 1];
+    if (u.role === 'user' && a.role === 'assistant' && a.answer && !a.pending && !a.answer.saudacao) h.push({ q: u.text, a: (a.answer.resposta + ' ' + a.answer.blocos.map(b => b.itens.map(x => x.texto).join('; ')).join(' | ')).slice(0, 500) });
+  }
+  return h.slice(-3);
+}
+async function sendDig() {
+  if (DIG.busy) { DIG.ctl?.abort(); return; }
+  const ta = $('#dgQ'); let q = ta.value.trim();
+  const files = DIG.files.slice();
+  if (!q && !files.length) return;
+  ta.value = ''; ta.style.height = ''; DIG.files = []; renderDigAtt();
+  if (!files.length && ehSaudacao(q)) {
+    DIG.msgs.push({ role: 'user', text: q });
+    DIG.msgs.push({ role: 'assistant', answer: { status: 'saudacao', saudacao: true, resposta: respostaSaudacao(q).replace('Sou a assistente da Central Operacional NEXTT. Me diga o banco e o que você precisa saber (regra, idade, portabilidade, pendência, digitação…) que eu busco nos meus bancos de dados.', 'Sou a assistente de digitação. Me diga o banco e o campo, tela ou erro, ou mande o print, que eu te ajudo pelo roteiro.'), blocos: [], porBanco: [], campos: [], divergencias: [], fontes: [] }, fontes: [] });
+    renderDigMsgs(); scrollChatEnd(); return;
+  }
+  const pergunta = q || (files.length ? 'O que aparece neste print/arquivo? Identifique a tela, o campo, o status ou o erro e diga o que significa e o que fazer na digitação.' : '');
+  DIG.msgs.push({ role: 'user', text: q || '(sem texto: analisar o anexo)', anexos: files.map(f => f.name || 'print colado') });
+  const pending = { role: 'assistant', pending: true, step: files.length ? 'Lendo o anexo' : 'Procurando no roteiro' };
+  DIG.msgs.push(pending);
+  DIG.busy = true; DIG.ctl = new AbortController(); setDigBusy();
+  renderDigMsgs(); scrollChatEnd();
+  const step = t => { pending.step = t; renderDigMsgs(); };
+  try {
+    const images = []; let fileText = '';
+    for (const f of files) {
+      const r = await arquivoParaDig(f, step);
+      images.push(...r.imgs); if (r.text) fileText += (fileText ? '\n\n' : '') + r.text;
+    }
+    if (images.length && S.limits && !S.limits.images) toast('A leitura de imagens não está disponível agora; vou responder só pelo texto.');
+    const ctx = { banco: DIG.banco, convenio: '', operacao: DIG.operacao };
+    if (!ctx.banco) { const bs = detectBancos(q).filter(hasDocs); if (bs.length) ctx.banco = bs[0]; }
+    const r = await runAssistant({ question: pergunta, kind: 'digitacao', ctx, images: images.slice(0, 4), fileText, history: digHistory(), signal: DIG.ctl.signal, onStep: step });
+    DIG.msgs[DIG.msgs.indexOf(pending)] = { role: 'assistant', answer: r.answer, fontes: r.fontes };
+  } catch (e) {
+    const idx = DIG.msgs.indexOf(pending);
+    if (e?.code === 'cancelled') DIG.msgs.splice(idx, 1);
+    else DIG.msgs[idx] = { role: 'assistant', error: e?.message && !e.code ? 'Não consegui ler o anexo: ' + e.message : errText(e) };
+  } finally {
+    DIG.busy = false; DIG.ctl = null;
+    if (location.hash === '#digitacao') { renderDigMsgs(); setDigBusy(); scrollChatEnd(); $('#dgQ')?.focus(); }
+  }
 }
 LIVE.digList = el => {
   if (!el) return;
