@@ -1467,7 +1467,7 @@ function vAssistente() {
         <div class="live-sug" id="liveSug" hidden></div>
         <div class="composer-box">
           <div class="ctx-bar" id="ctxBar"></div>
-          <textarea id="chatQ" rows="1" placeholder="Ex.: Paraná portabilidade C6 25 parcelas · 1178 · PAN aceita cartão magnético?" aria-label="Sua pergunta"></textarea>
+          <textarea id="chatQ" rows="1" placeholder="Escreva sua pergunta…" aria-label="Sua pergunta"></textarea>
           <div id="attBox"></div>
           <div class="composer-row">
             <div class="composer-opts">
@@ -1491,8 +1491,11 @@ function vAssistente() {
   setBusyUI();
   if (S.chat.msgs.length) scrollChatEnd();
 }
+// Barra "Contexto: banco automático" escondida a pedido da NEXTT; o banco, convênio e operação continuam sendo detectados das perguntas.
+const MOSTRAR_CONTEXTO = false;
 function renderCtx() {
   const box = $('#ctxBar'); if (!box) return;
+  if (!MOSTRAR_CONTEXTO) { box.hidden = true; box.innerHTML = ''; return; }
   const c = S.chat.ctx;
   const banks = bankStats().filter(b => b.docs).map(b => b.nome);
   const chip = (k, v) => v ? `<span class="ctx-chip">${esc(v)}<button type="button" data-act="ctxRm" data-k="${k}" aria-label="Remover ${esc(v)}">${svg('x', 12)}</button></span>` : '';
