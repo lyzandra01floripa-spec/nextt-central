@@ -12,7 +12,8 @@
     const { data } = await sb.auth.getSession();
     const s = data.session;
     if (!s) { toLogin(); return null; }
-    const { data: m, error } = await sb.from('membros').select('user_id, login, nome, role, ativo, trocar_senha').eq('user_id', s.user.id).maybeSingle();
+    const { data: m, error } = await sb.from('membros').select('user_id, login, nome, role, ativo, trocar_senha, expira').eq('user_id', s.user.id).maybeSingle();
+    if (!error && m?.ativo && m.expira && Date.parse(m.expira) <= Date.now()) { await sb.auth.signOut(); toLogin('?e=expirado'); return null; }
     if (error || !m || !m.ativo) { await sb.auth.signOut(); toLogin('?e=sem_acesso'); return null; }
     let iaAtiva = false;
     try { const r = await Promise.race([fetch(fn('ia'), { headers: { apikey: CFG.key } }), new Promise((_, j) => setTimeout(j, 4000))]); iaAtiva = !!(await r.json()).ativa; } catch {}

@@ -68,16 +68,25 @@ const DOM = 'nextt.example.com';
 const emailOf = l => { l = String(l || '').trim().toLowerCase(); return l.includes('@') ? l : l + '@' + DOM; };
 const $ = id => document.getElementById(id);
 const show = (el, t, cls = 'err') => { el.textContent = t; el.className = 'msg ' + cls; };
-if (new URLSearchParams(location.search).get('e') === 'sem_acesso') show($('err'), 'Seu acesso não está liberado. Fale com a responsável pela NEXTT.');
-sb.auth.getSession().then(async ({ data }) => {
+const vigente = m => !!m?.ativo && (!m.expira || Date.parse(m.expira) > Date.now());
+const qe = new URLSearchParams(location.search).get('e');
+if (qe === 'sem_acesso') show($('err'), 'Seu acesso não está liberado. Fale com a responsável pela NEXTT.');
+if (qe === 'expirado') show($('err'), 'Este acesso de teste venceu. Peça um novo link para a responsável pela NEXTT.');
+const convite = (() => { const m = location.hash.match(/^#acesso=([A-Za-z0-9_-]+)$/); if (!m) return null; try { const j = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))); return j.l && j.s ? j : null; } catch { return null; } })();
+if (convite) {
+  history.replaceState(null, '', location.pathname);
+  $('st').textContent = 'Entrando com o seu link de acesso…'; $('f').hidden = true; $('toInst').hidden = true; $('help').hidden = true;
+  entrar(convite.l + '@' + DOM, convite.s).catch(x => { $('f').hidden = false; $('help').hidden = false; $('st').textContent = 'Entre com o usuário e a senha que você recebeu.'; show($('err'), /liberado|incorretos/.test(x.message) ? 'Este link de acesso não vale mais. Peça um novo para a responsável pela NEXTT.' : x.message); });
+} else sb.auth.getSession().then(async ({ data }) => {
   if (!data.session) return;
-  const { data: m } = await sb.from('membros').select('ativo').eq('user_id', data.session.user.id).maybeSingle();
-  if (m?.ativo) location.href = './';
+  const { data: m } = await sb.from('membros').select('ativo, expira').eq('user_id', data.session.user.id).maybeSingle();
+  if (vigente(m)) location.href = './';
 });
 async function entrar(email, senha) {
   const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
   if (error) throw new Error(/invalid|credentials/i.test(error.message) ? 'Usuário ou senha incorretos.' : /banned/i.test(error.message) ? 'Seu acesso não está liberado.' : /rate|many/i.test(error.message) ? 'Muitas tentativas. Aguarde alguns minutos.' : 'Não foi possível entrar. Tente de novo.');
-  const { data: m } = await sb.from('membros').select('ativo, trocar_senha').eq('user_id', data.user.id).maybeSingle();
+  const { data: m } = await sb.from('membros').select('ativo, trocar_senha, expira').eq('user_id', data.user.id).maybeSingle();
+  if (m?.ativo && m.expira && Date.parse(m.expira) <= Date.now()) { await sb.auth.signOut(); throw new Error('Este acesso de teste venceu. Peça um novo link para a responsável pela NEXTT.'); }
   if (!m?.ativo) { await sb.auth.signOut(); throw new Error('Seu acesso não está liberado.'); }
   await sb.rpc('registrar_login');
   location.href = m.trocar_senha ? './#senha' : './';

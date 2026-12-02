@@ -2050,12 +2050,41 @@ async function vEquipe() {
       </section>
       <div id="eqConvite"></div>
     </div>
+    <section class="panel" style="margin-top:16px">
+      <div class="panel-head"><h2>Link de teste (sem senha)</h2></div>
+      <p class="small muted" style="margin:0 0 10px">Para alguém só conhecer o site: a pessoa entra clicando no link, sem usuário e senha, apenas para consultar. O link vence sozinho no prazo escolhido.</p>
+      <form id="ltForm" class="row" style="align-items:flex-end">
+        <div class="field" style="flex:1;min-width:160px"><label for="ltNome">Nome de quem vai testar</label><input id="ltNome" autocomplete="off" placeholder="Ex.: Carla"></div>
+        <div class="field"><label for="ltDias">Vale por</label><select id="ltDias"><option value="1">1 dia</option><option value="3" selected>3 dias</option><option value="7">7 dias</option></select></div>
+        <button class="btn btn-primary" type="submit">${svg('share', 15)} Gerar link</button>
+      </form>
+      <div id="ltOut"></div>
+    </section>
     <section class="panel" style="margin-top:16px"><div class="panel-head"><h2>Pessoas com login</h2></div><div id="eqLista"><div class="muted">Carregando…</div></div></section>`;
   $('#eqForm').addEventListener('submit', async e => {
     e.preventDefault();
     const nome = $('#eqNome').value.trim(), login = $('#eqLogin').value.trim().toLowerCase();
     try { const j = await apiJ('/api/users', { op: 'create', name: nome, login }); $('#eqForm').reset(); mostrarConvite(nome, j.login, j.senha); carregarEquipe(); }
     catch (err) { toast(err.message); }
+  });
+  $('#ltForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const j = await apiJ('/api/users', { op: 'link_teste', name: $('#ltNome').value.trim(), dias: Number($('#ltDias').value) });
+      const tok = btoa(JSON.stringify({ l: j.login, s: j.senha })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'login.html#acesso=' + tok;
+      const ate = new Date(j.expira).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const msg = `Olá! Este é o link para conhecer a Central Operacional NEXTT. É só clicar, sem usuário e senha. Vale até ${ate}.
+
+${link}
+
+Uso interno NEXTT. Não repasse este link.`;
+      $('#ltOut').innerHTML = `<div class="note note-info" style="margin-top:12px">Link de ${esc(j.nome)} pronto, válido até <b>${esc(ate)}</b>. Quem tiver este link entra, então mande só para essa pessoa.</div>
+        <div class="field" style="margin-top:10px"><textarea id="eqTxt" rows="5">${esc(msg)}</textarea></div>
+        <div class="row" style="margin-top:10px"><button class="btn btn-primary" type="button" data-act="eqCopy">${svg('copy', 15)} Copiar mensagem</button>
+        <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">${svg('chat', 15)} Enviar no WhatsApp</a></div>`;
+      $('#ltForm').reset(); carregarEquipe();
+    } catch (err) { toast(err.message); }
   });
   carregarEquipe();
 }
@@ -2065,9 +2094,9 @@ async function carregarEquipe() {
     const { users } = await apiJ('/api/users');
     box.innerHTML = `<div class="tbl" style="border:0;margin:0"><table>
       <tr><td>Pessoa</td><td>Usuário</td><td>Último login</td><td></td></tr>
-      ${users.map(u => `<tr style="${u.ativo ? '' : 'opacity:.55'}"><td><strong>${esc(u.name || u.login)}</strong>${u.role === 'admin' ? ' <span class="chip">proprietária</span>' : ''}${u.ativo ? '' : ' <span class="chip">sem acesso</span>'}</td>
+      ${users.map(u => `<tr style="${u.ativo ? '' : 'opacity:.55'}"><td><strong>${esc(u.name || u.login)}</strong>${u.role === 'admin' ? ' <span class="chip">proprietária</span>' : ''}${u.ativo ? '' : ' <span class="chip">sem acesso</span>'}${u.expira ? (Date.parse(u.expira) > Date.now() ? ' <span class="chip">teste até ' + esc(fmtDateTime(u.expira)) + '</span>' : ' <span class="chip">teste vencido</span>') : ''}</td>
         <td>${esc(u.login)}</td><td>${u.ultimo_login ? esc(fmtDateTime(u.ultimo_login)) : '<span class="muted">nunca entrou</span>'}</td>
-        <td style="text-align:right;white-space:nowrap">${u.id === S.uid ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="eqReset" data-id="${esc(u.id)}" data-nome="${esc(u.name || '')}" data-login="${esc(u.login)}">Nova senha</button>
+        <td style="text-align:right;white-space:nowrap">${u.id === S.uid ? '' : `${u.expira ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="eqReset" data-id="${esc(u.id)}" data-nome="${esc(u.name || '')}" data-login="${esc(u.login)}">Nova senha</button>`}
           <button class="btn btn-sm ${u.ativo ? 'btn-ghost' : ''}" type="button" data-act="eqAtivo" data-id="${esc(u.id)}" data-v="${u.ativo ? '0' : '1'}">${u.ativo ? 'Tirar acesso' : 'Reativar'}</button>`}</td></tr>`).join('')}
     </table></div>`;
   } catch (e) { box.innerHTML = `<div class="note note-warn">${esc(e.message)}</div>`; }
@@ -2098,13 +2127,14 @@ async function copiarTexto(t, ok) {
 window.NEXTT_ME?.then(m => {
   if (m && m.role !== 'admin') document.body.classList.add('nao-dona');
   if (m && !m.iaAtiva) document.body.classList.add('sem-ia');
+  if (m && /^teste-/.test(m.login || '')) document.body.classList.add('visitante');
   if (m?.trocarSenha) { S.mustChange = true; if (location.hash === '#senha') vSenha(); else location.hash = 'senha'; }
 });
 window.addEventListener('hashchange', () => {
   if (S.mustChange && location.hash !== '#senha') location.hash = 'senha';
   else if (document.body.classList.contains('nao-dona') && ['#adicionar', '#catalogo', '#equipe'].includes(location.hash)) location.hash = 'inicio';
 });
-{ const st = document.createElement('style'); st.textContent = '.nao-dona a[href="#adicionar"], .nao-dona a[href="#catalogo"], .nao-dona [data-act="editDoc"], .nao-dona [data-act="delDoc"], .nao-dona [data-act="editTrecho"], .nao-dona [data-act="delTrecho"], .nao-dona [data-act="addForBank"], .nao-dona [data-act="catRm"], .sem-ia .seg[aria-label="Modo"], .sem-ia [data-act="attach"] { display: none !important; }'; document.head.appendChild(st); }
+{ const st = document.createElement('style'); st.textContent = '.nao-dona a[href="#adicionar"], .nao-dona a[href="#catalogo"], .nao-dona [data-act="editDoc"], .nao-dona [data-act="delDoc"], .nao-dona [data-act="editTrecho"], .nao-dona [data-act="delTrecho"], .nao-dona [data-act="addForBank"], .nao-dona [data-act="catRm"], .sem-ia .seg[aria-label="Modo"], .sem-ia [data-act="attach"], .visitante a[href="#senha"] { display: none !important; }'; document.head.appendChild(st); }
 
 /* ---------- Catálogo ---------- */
 function vCatalogo() {
