@@ -2065,7 +2065,7 @@ function saveConv() {
 }
 
 /* ---------- Base de conhecimento ---------- */
-let baseFilter = { banco: '', tipo: '', q: '' };
+let baseFilter = { banco: '', tipo: '', q: '', original: '' };
 function vBase() {
   const banks = bankStats().filter(b => b.docs).map(b => b.nome);
   view().innerHTML = `
@@ -2075,20 +2075,27 @@ function vBase() {
     <div class="row" style="margin-bottom:14px">
       <select id="bfBank" class="chip chip-btn" aria-label="Filtrar por banco"><option value="">Todos os bancos</option>${banks.map(b => `<option ${baseFilter.banco === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
       <select id="bfTipo" class="chip chip-btn" aria-label="Filtrar por tipo"><option value="">Todos os tipos</option>${(S.catalog.tipos || []).map(b => `<option ${baseFilter.tipo === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
+      <select id="bfOrig" class="chip chip-btn" aria-label="Filtrar por PDF original"><option value="">Todos os arquivos</option><option value="com" ${baseFilter.original === 'com' ? 'selected' : ''}>Com PDF original</option><option value="sem" ${baseFilter.original === 'sem' ? 'selected' : ''}>Sem PDF original</option></select>
       <input id="bfQ" type="search" placeholder="Filtrar por título" value="${esc(baseFilter.q)}" style="padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);min-width:0">
     </div>
+    ${(() => { const ativos = [...S.docs.values()].filter(d => d.status !== 'substituido' && d.status !== 'arquivado' && d.tipo !== 'Matriz'); const com = ativos.filter(d => d.arquivoOriginal?.caminho).length;
+      return `<div class="small muted" style="margin:-4px 0 12px">${ativos.length} documentos ativos · ${com} com PDF original para baixar · ${ativos.length - com} só com o conteúdo cadastrado (baixam como resumo em PDF)${S.isOwner && ativos.length - com ? ' — para anexar o original, abra o documento e use "Anexar PDF original".' : ''}</div>`; })()}
     <section class="panel" data-live="baseList"></section>`;
   LIVE.baseList($('[data-live="baseList"]'));
   $('#bfBank').onchange = e => { baseFilter.banco = e.target.value; LIVE.baseList($('[data-live="baseList"]')); };
   $('#bfTipo').onchange = e => { baseFilter.tipo = e.target.value; LIVE.baseList($('[data-live="baseList"]')); };
+  $('#bfOrig').onchange = e => { baseFilter.original = e.target.value; LIVE.baseList($('[data-live="baseList"]')); };
   $('#bfQ').oninput = e => { baseFilter.q = e.target.value; LIVE.baseList($('[data-live="baseList"]')); };
 }
 LIVE.baseList = el => {
   const q = norm(baseFilter.q);
-  const docs = [...S.docs.entries()].filter(([, d]) => (!baseFilter.banco || d.banco === baseFilter.banco) && (!baseFilter.tipo || d.tipo === baseFilter.tipo) && (!q || norm(d.titulo).includes(q)))
+  const docs = [...S.docs.entries()].filter(([, d]) => (!baseFilter.banco || d.banco === baseFilter.banco) && (!baseFilter.tipo || d.tipo === baseFilter.tipo) && (!q || norm(d.titulo).includes(q))
+      && (!baseFilter.original || (baseFilter.original === 'com') === !!d.arquivoOriginal?.caminho))
     .sort((a, b) => (a[1].status === 'substituido') - (b[1].status === 'substituido') || String(a[1].banco).localeCompare(b[1].banco) || String(b[1].atualizadoEm).localeCompare(String(a[1].atualizadoEm)));
   el.innerHTML = docs.length ? `<div class="list">${docs.map(([id, d]) => `<a class="li" href="#documento-${esc(id)}"><div class="li-main"><div class="li-title">${esc(d.titulo)}</div>
-    <div class="li-sub">${esc(d.banco)} · ${esc(d.convenio || 'geral')} · ${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · atualizado ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}</div></a>`).join('')}</div>` : emptyBase();
+    <div class="li-sub">${esc(d.banco)} · ${esc(d.convenio || 'geral')} · ${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · atualizado ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}${d.tipo === 'Matriz' ? '' : d.arquivoOriginal?.caminho
+      ? `<button class="btn btn-sm btn-primary" type="button" data-act="baixarOriginal" data-p="${esc(d.arquivoOriginal.caminho)}" data-n="${esc(d.arquivoOriginal.nome || '')}" title="${esc(d.arquivoOriginal.nome || '')}">${svg('book', 14)} PDF original</button>`
+      : `<button class="btn btn-sm" type="button" data-act="baixarPdf" data-ids="${esc(id)}" data-t="${esc(d.titulo)}">${svg('book', 14)} Resumo PDF</button>`}</div></a>`).join('')}</div>` : emptyBase();
 };
 
 let focusIdx = null;
