@@ -768,7 +768,7 @@ function parseLines(text) {
   const out = { ctx: '', bancos: [], campos: [], resp: [], regras: [], passos: [], atencao: [], div: [], esc: '', sug: [], status: '' };
   let last = null;
   // Modelos gratuitos às vezes juntam duas linhas ("... encaixa 1 saque. RESPOSTA: ..."): separa antes de ler.
-  const texto = String(text || '').replace(/\r/g, '').replace(/([^\n])\s+(?=(?:RESPOSTA|RESPUTA|RESPOTA|BANCO|REGRA|ATENCAO|ATENÇÃO|PASSO|STATUS|SUGESTAO|CAMPO|DIVERGENCIA|ESCLARECER)\s*:)/g, '$1\n');
+  const texto = String(text || '').replace(/\r/g, '').replace(/[、，]/g, ' ').replace(/(^|[ \t])RES(?=[ \t]|$)/gm, '$1').replace(/(^|[ \t])(?:RESP|RESPOST)(?=[ \t]*$)/gm, '$1').replace(/([^\n])\s+(?=(?:RESPOSTA|RESPUTA|RESPOTA|BANCO|REGRA|ATENCAO|ATENÇÃO|PASSO|STATUS|SUGESTAO|CAMPO|DIVERGENCIA|ESCLARECER)\s*:)/g, '$1\n');
   for (const raw of texto.split('\n')) {
     const l = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/\*\*/g, '').replace(/^#+\s*/, '').trim();
     if (!l) continue;
@@ -791,7 +791,7 @@ const CITE = /\[\s*([TCtc]\d+(?:\s*[,;e]\s*[TCtc]\d+)*)\s*\]/g;
 function splitCites(s, valid) {
   const fontes = [];
   const texto = String(s).replace(CITE, (_, ids) => { for (let id of ids.split(/\s*[,;e]\s*/)) { id = id.toUpperCase(); if (valid(id) && !fontes.includes(id)) fontes.push(id); } return ''; })
-    .replace(/\[\s*[TCtc]?\d*\s*$/, '').replace(/\s+([.,;:])/g, '$1').replace(/,+\s*([.;:!?])/g, '$1').replace(/,\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+    .replace(/\[\s*[TCtc]?\d*\s*$/, '').replace(/\(\s*\)/g, '').replace(/\s+([.,;:])/g, '$1').replace(/,+\s*([.;:!?])/g, '$1').replace(/,\s*$/, '').replace(/\s{2,}/g, ' ').trim();
   return { texto, fontes };
 }
 function buildAnswer(text, srcMap, final, question = '') {
@@ -872,13 +872,20 @@ function conferirIdade(question, sources) {
   const m = norm(question).match(/\b(\d{2})\s*anos\b/); if (!m) return null;
   const idade = +m[1]; const porBanco = new Map();
   for (const s of sources) {
-    if (s.kind !== 'T' || s.suspenso || !s.banco || porBanco.has(s.banco)) continue;
+    const banco = s.banco || (s.tipo === 'Matriz' ? (String(s.secao).split(' – ').pop() || '').trim() : '');
+    if (s.kind !== 'T' || s.suspenso || !banco || porBanco.has(banco)) continue;
     for (const l of String(s.texto).split('\n')) {
       const nl = norm(l); if (!/idade/.test(nl)) continue;
-      const f = nl.match(/\bde\s*(\d{2})\s*(?:anos)?\s*(?:ate|a)\s*(\d{2})\s*anos/) || nl.match(/(?:^|\W)ate\s*(\d{2})\s*anos/);
+      let f = nl.match(/\bde\s*(\d{2})\s*(?:anos)?\s*(?:ate|a)\s*(\d{2})\s*anos/) || nl.match(/(?:^|\W)ate\s*(\d{2})\s*anos/);
+      // Formato de matriz: "Idade: 18 a 55" ou "21 a 60 (M) / 21 a 65 (H)" (vale a faixa mais ampla, com aviso).
+      if (!f) { const mi = nl.match(/(?:≥|>=|a partir de|acima de)\s*(\d{2})\s*anos/); if (mi && /^\s*idade\s*:/.test(nl)) f = [null, mi[1], '120']; }
+      if (!f && /^\s*idade\s*:/.test(nl)) {
+        const fx = [...nl.matchAll(/(\d{2})\s*a\s*(\d{2})/g)];
+        if (fx.length) f = [null, String(Math.min(...fx.map(m => +m[1]))), String(Math.max(...fx.map(m => +m[2])))];
+      }
       if (!f) continue;
       const min = f.length > 2 ? +f[1] : 0, max = f.length > 2 ? +f[2] : +f[1];
-      porBanco.set(s.banco, { min, max, cabe: idade >= min && idade <= max, sid: s.sid, linha: l.trim().slice(0, 160) });
+      porBanco.set(banco, { min, max, cabe: idade >= min && idade <= max, sid: s.sid, linha: l.trim().slice(0, 160) });
       break;
     }
   }
@@ -886,7 +893,7 @@ function conferirIdade(question, sources) {
 }
 function buildPrompt({ question, kind, ctx, sources, history, imgText, detailed, semMaterial }) {
   const ci = conferirIdade(question, sources);
-  const conferencia = ci ? `CONFERÊNCIA AUTOMÁTICA DE IDADE (já calculada, confie nela): cliente de ${ci.idade} anos.\n` + [...ci.porBanco].map(([b, v]) => `- ${b}: faixa ${v.min ? v.min + ' a ' : 'até '}${v.max} anos → ${v.cabe ? 'CABE' : 'NÃO CABE'} [${v.sid}]`).join('\n') + `\nResponda só com os bancos marcados CABE (se nenhum, diga que nenhum banco da base atende essa idade).\n\n` : '';
+  const conferencia = ci ? `CONFERÊNCIA AUTOMÁTICA DE IDADE (já calculada, confie nela): cliente de ${ci.idade} anos.\n` + [...ci.porBanco].map(([b, v]) => `- ${b}: faixa ${v.max >= 120 ? 'a partir de ' + v.min : (v.min ? v.min + ' a ' : 'até ') + v.max} anos → ${v.cabe ? 'CABE' : 'NÃO CABE'} [${v.sid}]`).join('\n') + `\nNão cite os bancos marcados NÃO CABE. Bancos das fontes que não aparecem nesta lista: avalie você mesmo pelas regras das fontes (podem ter condições, como tempo de benefício).\n\n` : '';
   const ctxTxt = [ctx.banco, ctx.convenio, ctx.operacao].filter(Boolean).join(' · ');
   const dig = kind === 'digitacao' ? `\nO USUÁRIO ESTÁ DIGITANDO UMA PROPOSTA e quer saber o que colocar em um campo ou opção do sistema (Front360, Função, FrontCredit, Meu Mercantil etc.). Para cada campo/opção perguntado use uma linha CAMPO com o nome exato como aparece na tela e o valor/opção exato do roteiro (código, regra, formato, exemplo). Se o valor muda por convênio e o convênio não foi informado, use uma linha CAMPO por convênio, ex.: 'Empregador (INSS) | 033101 INSS PORT'. Se a pergunta for sobre a sequência de telas, use PASSO. Se o campo não aparece nas fontes, diga que não consta no roteiro (STATUS: nao_localizada).\nSe o usuário mandou PRINT ou ARQUIVO: identifique o sistema/banco, a tela, o campo, o status ou a mensagem de erro que aparece e explique, pelas fontes, o que significa e o que fazer (o que corrigir, o que preencher, qual o próximo passo). Se o print mostra algo preenchido diferente do roteiro, avise numa linha ATENCAO. Perguntas gerais sobre digitação (documentos, formalização, link, status, pendência) também valem: responda pelas fontes do banco.\n` : '';
   const trat = kind === 'tratativa' ? `\nESTA É UMA SITUAÇÃO REAL (tratativa): compare com as tratativas [C#] parecidas e os roteiros [T#] do banco; diga se existe orientação para o caso e se ela está confirmada em roteiro, registrada em tratativa ou é só interpretação. Pode usar até 6 PASSO.\n` : '';
@@ -3159,7 +3166,7 @@ function vMatriz(id) {
     <div class="mx-stats">
       <div class="mx-stat"><small>Total de bancos</small><b style="color:var(--info)">${linhas.length}</b><span>${(() => { const p = linhas.filter(l => cols.some(c => c.tipo === 'sim' ? typeof l[c.k] === 'boolean' : String(l[c.k] || '').trim())).length; return p === linhas.length ? 'todos preenchidos' : `${p} preenchidos · ${linhas.length - p} em branco`; })()}</span></div>
       ${d.destaque ? `<div class="mx-stat"><small>${esc(d.destaque.t)}</small><b style="color:var(--warn)">${esc(d.destaque.v)}</b><span>${esc(d.destaque.d || '')}</span></div>` : ''}
-      <div class="mx-stat"><small>Produtos</small><b style="color:var(--ok)">${sims.length}</b><span>${esc(sims.map(c => c.t).join(', '))}</span></div>
+      ${sims.length ? `<div class="mx-stat"><small>Produtos</small><b style="color:var(--ok)">${sims.length}</b><span>${esc(sims.map(c => c.t).join(', '))}</span></div>` : ''}
     </div>
     <section class="panel" style="padding:0;overflow:hidden">
       <div class="panel-head" style="padding:14px 18px;margin:0"><h2>Matriz completa por banco</h2>${d.aviso ? `<span class="chip" style="background:var(--warn-bg);color:var(--warn)">${esc(d.aviso)}</span>` : ''}</div>
