@@ -1488,6 +1488,7 @@ function tileList() {
     { id: 'assistente', ic: 'chat', img: 'assistente.png', t: 'Assistente', n: 'Perguntar agora', main: true },
     { id: 'busca', ic: 'search', t: 'Buscar na base', n: 'Regras, códigos, trechos', act: 'focusSearch' },
     { id: 'simulador', ic: 'bank', t: 'Simulador de elegibilidade', n: 'Quais bancos portam o contrato' },
+    { id: 'matrizes', ic: 'tag', t: 'Matrizes', n: `${matrizes().length} grade${matrizes().length === 1 ? '' : 's'} por banco` },
     { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'Assistente: pergunte, mande print ou arquivo' },
     { id: 'base', ic: 'book', t: 'Base de conhecimento', n: `${S.docs.size} doc. · ${nT} trechos` },
     { id: 'recados', ic: 'bell', t: 'Recados operacionais', n: recadosResumo() },
@@ -1531,10 +1532,11 @@ function route() {
   const arg = rest.join('-');
   const V = {
     inicio: vInicio, assistente: vAssistente, busca: vBusca, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
-    tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
+    tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, matrizes: vMatrizes, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
   };
   if (V[r]) V[r]();
   else if (head === 'documento') vDocumento(arg);
+  else if (head === 'matriz') vMatriz(arg);
   else if (head === 'banco') vBanco(arg);
   else if (head === 'categoria') vCategoria(arg);
   else vInicio();
@@ -1548,7 +1550,7 @@ function dataChanged() {
     renderNav(currentRoute);
     $$('[data-live]').forEach(el => LIVE[el.dataset.live]?.(el));
     const r = currentRoute.split('-')[0];
-    if (['base', 'bancos', 'categorias', 'historico', 'favoritos', 'catalogo', 'simulador'].includes(currentRoute) || ['documento', 'banco', 'categoria'].includes(r)) {
+    if (['base', 'bancos', 'categorias', 'historico', 'favoritos', 'catalogo', 'simulador', 'matrizes'].includes(currentRoute) || ['documento', 'banco', 'categoria'].includes(r) || (r === 'matriz' && !S.mxEdit)) {
       if (!document.activeElement || !view().contains(document.activeElement) || document.activeElement.tagName === 'BUTTON' || document.activeElement.tagName === 'A') { const y = scrollY; route(); scrollTo(0, y); }
     }
   }, 120);
@@ -3111,6 +3113,88 @@ function renderSimRegras() {
     }
     try { await S.db.doc('config/simulador').set({ bancos: novo, atualizadoEm: nowIso() }); S.simRegras = novo; toast('Regras do simulador salvas'); if (S.simForm?.origem) $('#simForm').requestSubmit(); }
     catch { toast('Não foi possível salvar. Tente de novo.'); }
+  });
+}
+/* =========================================================
+   Matrizes: grades por banco (ex.: Invalidez INSS 32 e 92). Ficam na base como documento do tipo "Matriz":
+   o campo "matriz" guarda colunas e linhas; os trechos (um por banco) são gerados para a busca e a assistente.
+   ========================================================= */
+const MATRIZ_CSS = `.mx-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:0 0 18px}
+.mx-stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.mx-stat small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.mx-stat b{display:block;font-size:30px;line-height:1.2;margin:4px 0 2px}.mx-stat span{font-size:12.5px;color:var(--muted)}
+.mx-tab{width:100%;border-collapse:collapse;font-size:14px}.mx-tab th{text-align:left;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);padding:10px 12px;position:sticky;top:0}
+.mx-tab td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:middle}.mx-tab td.c,.mx-tab th.c{text-align:center;width:84px}.mx-tab tr:hover td{background:var(--surface-2)}
+.mx-ok,.mx-no{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;font-weight:800;font-size:13px}.mx-ok{background:var(--ok-bg);color:var(--ok)}.mx-no{background:var(--bad-bg);color:var(--bad)}.mx-na{color:var(--muted)}
+.mx-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.mx-tab input[type=text]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);min-width:110px}
+.mx-tab button.mx-t{border:0;cursor:pointer}`;
+function matrizes() { return [...S.docs].filter(([, d]) => d.tipo === 'Matriz' && d.matriz && d.status !== 'arquivado').map(([id, d]) => ({ id, d })).sort((a, b) => String(a.d.titulo).localeCompare(String(b.d.titulo), 'pt-BR')); }
+function matrizTrechos(d) {
+  const cols = d.matriz.colunas || [];
+  return (d.matriz.linhas || []).map(l => {
+    const partes = cols.map(c => c.tipo === 'sim' ? `${c.t}: ${l[c.k] === true ? 'faz' : l[c.k] === false ? 'NÃO faz' : 'não informado'}` : `${c.t}: ${l[c.k] || '-'}`);
+    return { secao: `${d.titulo} – ${l.banco}`, operacoes: [], categorias: d.categorias || [],
+      texto: `${l.banco} — ${d.titulo}.\n${partes.join('\n')}\n(Matriz atualizada em ${fmtDate(d.atualizadoEm) || d.atualizadoEm || '-'}.)` };
+  });
+}
+function vMatrizes() {
+  const ms = matrizes();
+  view().innerHTML = `<div class="page-head"><div><div class="eyebrow">Consulta rápida</div><h1>Matrizes</h1>
+    <p>Grades por banco para consultar de um olhar: o que cada banco faz e as regras de idade e particularidades.</p></div></div>
+    ${ms.length ? `<div class="tiles">${ms.map(({ id, d }) => `<a class="tile" href="#matriz-${esc(id)}"><span class="tile-ic">${svg('tag', 20)}</span><b>${esc(d.titulo)}</b><span class="d">${(d.matriz.linhas || []).length} bancos · atualizada em ${esc(fmtDate(d.atualizadoEm) || '-')}</span></a>`).join('')}</div>` : '<div class="empty">Nenhuma matriz cadastrada.</div>'}`;
+}
+function vMatriz(id) {
+  if (!$('#mxCss')) { const st = document.createElement('style'); st.id = 'mxCss'; st.textContent = MATRIZ_CSS; document.head.appendChild(st); }
+  const d = S.docs.get(id);
+  if (!d || !d.matriz) { view().innerHTML = '<div class="empty">Matriz não encontrada. <a href="#matrizes">Ver matrizes</a></div>'; return; }
+  const cols = d.matriz.colunas || [], linhas = d.matriz.linhas || [];
+  const sims = cols.filter(c => c.tipo === 'sim');
+  const editando = S.isOwner && S.mxEdit === id;
+  const marca = v => v === true ? '<span class="mx-ok" title="Faz">✓</span>' : v === false ? '<span class="mx-no" title="Não faz">✗</span>' : '<span class="mx-na">—</span>';
+  view().innerHTML = `
+    <div class="small muted" style="margin-bottom:6px"><a href="#matrizes">Matrizes</a> › ${esc(d.titulo)}</div>
+    <div class="page-head"><div><h1>${esc(d.titulo)}</h1><p>Atualizado em ${esc(fmtDate(d.atualizadoEm) || '-')}${d.subtitulo ? ' · ' + esc(d.subtitulo) : ''}</p></div>
+      <div class="row"><input id="mxBusca" type="search" placeholder="Buscar banco…" style="padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">
+      ${S.isOwner ? (editando ? `<button class="btn btn-primary" type="button" id="mxSalvar">Salvar</button><button class="btn" type="button" id="mxCancelar">Cancelar</button>` : `<button class="btn" type="button" id="mxEditar">${svg('edit', 15)} Editar</button>`) : ''}</div></div>
+    <div class="mx-stats">
+      <div class="mx-stat"><small>Total de bancos</small><b style="color:var(--info)">${linhas.length}</b><span>${linhas.length === 1 ? 'banco na matriz' : 'bancos na matriz'}</span></div>
+      ${d.destaque ? `<div class="mx-stat"><small>${esc(d.destaque.t)}</small><b style="color:var(--warn)">${esc(d.destaque.v)}</b><span>${esc(d.destaque.d || '')}</span></div>` : ''}
+      <div class="mx-stat"><small>Produtos</small><b style="color:var(--ok)">${sims.length}</b><span>${esc(sims.map(c => c.t).join(', '))}</span></div>
+    </div>
+    <section class="panel" style="padding:0;overflow:hidden">
+      <div class="panel-head" style="padding:14px 18px;margin:0"><h2>Matriz completa por banco</h2>${d.aviso ? `<span class="chip" style="background:var(--warn-bg);color:var(--warn)">${esc(d.aviso)}</span>` : ''}</div>
+      <div class="mx-wrap" style="border:0;border-radius:0"><table class="mx-tab"><thead><tr><th>Banco</th>${cols.map(c => `<th class="${c.tipo === 'sim' ? 'c' : ''}">${esc(c.t)}</th>`).join('')}${editando ? '<th></th>' : ''}</tr></thead>
+      <tbody id="mxCorpo">${linhas.map((l, i) => editando
+        ? `<tr data-i="${i}"><td><input type="text" data-k="banco" value="${esc(l.banco)}"></td>${cols.map(c => c.tipo === 'sim' ? `<td class="c"><button type="button" class="mx-t" data-k="${c.k}" data-v="${l[c.k] === true ? '1' : l[c.k] === false ? '0' : ''}">${marca(l[c.k])}</button></td>` : `<td><input type="text" data-k="${c.k}" value="${esc(l[c.k] || '')}"></td>`).join('')}<td><button class="btn btn-sm btn-ghost" type="button" data-rm="${i}" title="Remover linha">${svg('trash', 14)}</button></td></tr>`
+        : `<tr data-b="${esc(norm(l.banco))}"><td><b>${esc(l.banco)}</b></td>${cols.map(c => c.tipo === 'sim' ? `<td class="c">${marca(l[c.k])}</td>` : `<td>${esc(l[c.k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      ${editando ? '<div style="padding:12px 18px"><button class="btn btn-sm" type="button" id="mxAdd">+ Adicionar banco</button> <span class="small muted">Clique nos ✓/✗ para alternar: ✓ faz, ✗ não faz, — não informado.</span></div>' : ''}
+    </section>
+    ${d.origem?.arquivo ? `<p class="small muted" style="margin-top:12px">Fonte: ${esc(d.origem.arquivo)}</p>` : ''}`;
+  $('#mxBusca').addEventListener('input', e => { const q = norm(e.target.value.trim()); for (const tr of $$('#mxCorpo tr')) tr.hidden = !!q && !norm(tr.querySelector('input,b')?.value || tr.querySelector('b')?.textContent || '').includes(q); });
+  $('#mxEditar')?.addEventListener('click', () => { S.mxEdit = id; vMatriz(id); });
+  $('#mxCancelar')?.addEventListener('click', () => { S.mxEdit = null; vMatriz(id); });
+  const ciclo = { '1': '0', '0': '', '': '1' };
+  $('#mxCorpo').addEventListener('click', e => {
+    const t = e.target.closest('button.mx-t');
+    if (t) { t.dataset.v = ciclo[t.dataset.v]; t.innerHTML = marca(t.dataset.v === '1' ? true : t.dataset.v === '0' ? false : undefined); return; }
+    const rm = e.target.closest('[data-rm]'); if (rm && confirm('Remover este banco da matriz?')) rm.closest('tr').remove();
+  });
+  $('#mxAdd')?.addEventListener('click', () => {
+    const tr = document.createElement('tr'); tr.dataset.i = 'novo';
+    tr.innerHTML = `<td><input type="text" data-k="banco" placeholder="Nome do banco"></td>${cols.map(c => c.tipo === 'sim' ? `<td class="c"><button type="button" class="mx-t" data-k="${c.k}" data-v="">${marca()}</button></td>` : `<td><input type="text" data-k="${c.k}"></td>`).join('')}<td></td>`;
+    $('#mxCorpo').appendChild(tr); tr.querySelector('input').focus();
+  });
+  $('#mxSalvar')?.addEventListener('click', async () => {
+    const novas = [];
+    for (const tr of $$('#mxCorpo tr')) {
+      const l = {};
+      for (const i of $$('input[data-k]', tr)) l[i.dataset.k] = i.value.trim();
+      for (const b of $$('button.mx-t', tr)) { if (b.dataset.v === '1') l[b.dataset.k] = true; else if (b.dataset.v === '0') l[b.dataset.k] = false; }
+      if (l.banco) novas.push(l);
+    }
+    novas.sort((a, b) => a.banco.localeCompare(b.banco, 'pt-BR'));
+    const nd = { ...d, matriz: { ...d.matriz, linhas: novas }, atualizadoEm: new Date().toISOString().slice(0, 10) };
+    nd.trechos = matrizTrechos(nd);
+    if (await write(() => S.db.doc('docs/' + id).set(nd), 'Matriz salva')) { S.mxEdit = null; S.docs.set(id, nd); vMatriz(id); }
   });
 }
 function vRecados() {
