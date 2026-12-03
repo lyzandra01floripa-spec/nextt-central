@@ -1123,9 +1123,9 @@ const fazPura = q => {
 };
 function conferirPortabilidade(question) {
   const nq = norm(question);
-  if (!/\bport/.test(nq)) return null;
-  // Pergunta sobre código de retorno, erro, crítica ou digitação não é "quem porta".
-  if (/\b(codigo|cod|retorno|erro|critica|digit\w*|campo|tela|pop.?up)\b/.test(nq)) return null;
+  if (!/\bport/.test(nq) && !/\b(compra\w*|compr[ae]m?) (a |as )?(divida|parcela|contrato)/.test(nq)) return null;
+  // Pergunta sobre código de retorno, erro, crítica ou digitação, anuência ou CIP não é "quem porta".
+  if (/\b(codigo|cod|retorno|erro|critica|digit\w*|campo|tela|pop.?up|anuen\w*|anui\w*|cip|nu)\b/.test(nq)) return null;
   const conv = /\bsiape\b/.test(nq) ? 'SIAPE' : 'INSS';
   const quadros = quadrosPort(conv); if (!quadros.length) return null;
   // Origem x destino: banco depois do verbo ("porta o PAN") ou depois de "do/no/da" é o de ORIGEM; antes do verbo é o DESTINO.
