@@ -1419,6 +1419,7 @@ function tileList() {
     { id: 'inicio', ic: 'home', t: 'Início', n: 'Tela de boas-vindas' },
     { id: 'assistente', ic: 'chat', img: 'assistente.png', t: 'Assistente', n: 'Perguntar agora', main: true },
     { id: 'busca', ic: 'search', t: 'Buscar na base', n: 'Regras, códigos, trechos', act: 'focusSearch' },
+    { id: 'simulador', ic: 'bank', t: 'Simulador de elegibilidade', n: 'Quais bancos portam o contrato' },
     { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'Assistente: pergunte, mande print ou arquivo' },
     { id: 'base', ic: 'book', t: 'Base de conhecimento', n: `${S.docs.size} doc. · ${nT} trechos` },
     { id: 'recados', ic: 'bell', t: 'Recados operacionais', n: recadosResumo() },
@@ -1462,7 +1463,7 @@ function route() {
   const arg = rest.join('-');
   const V = {
     inicio: vInicio, assistente: vAssistente, busca: vBusca, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
-    tratativas: vTratativas, digitacao: vDigitacao, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
+    tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
   };
   if (V[r]) V[r]();
   else if (head === 'documento') vDocumento(arg);
@@ -1479,7 +1480,7 @@ function dataChanged() {
     renderNav(currentRoute);
     $$('[data-live]').forEach(el => LIVE[el.dataset.live]?.(el));
     const r = currentRoute.split('-')[0];
-    if (['base', 'bancos', 'categorias', 'historico', 'favoritos', 'catalogo'].includes(currentRoute) || ['documento', 'banco', 'categoria'].includes(r)) {
+    if (['base', 'bancos', 'categorias', 'historico', 'favoritos', 'catalogo', 'simulador'].includes(currentRoute) || ['documento', 'banco', 'categoria'].includes(r)) {
       if (!document.activeElement || !view().contains(document.activeElement) || document.activeElement.tagName === 'BUTTON' || document.activeElement.tagName === 'A') { const y = scrollY; route(); scrollTo(0, y); }
     }
   }, 120);
@@ -2766,6 +2767,168 @@ function mostrarPopupRecados() {
   }
 }
 
+/* =========================================================
+   Simulador de elegibilidade (portabilidade INSS/SIAPE)
+   Usa os quadros de portabilidade da base (parcelas pagas por banco de origem, bancos impedidos,
+   port pura, saldo mínimo), os comunicados e as regras extras que a proprietária cadastra (idade, espécies).
+   ========================================================= */
+S.simRegras = S.simRegras || {};
+const SIM_ESPECIES = [['normal', 'Aposentadoria normal / pensão'], ['32', 'Espécie 32 (invalidez)'], ['92', 'Espécie 92 (invalidez)'], ['invalidez', 'Outra invalidez (4, 5, 6, 33, 34, 51, 83)'], ['87', 'LOAS 87'], ['88', 'LOAS 88']];
+const reais = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+function valorBR(t) {
+  t = String(t).trim().toLowerCase();
+  const mil = /mil$/.test(t); t = t.replace(/\s*mil$/, '');
+  const n = Number(t.replace(/\./g, '').replace(',', '.'));
+  return isNaN(n) ? null : mil ? n * 1000 : n;
+}
+// Saldo mínimo do quadro: menor valor citado em frases de "saldo mínimo", "valor mínimo (financiado/da operação)" ou "ticket mínimo".
+function saldoMinimoQuadro(q) {
+  const txt = [q.minimo, q.reducao, q.pura].filter(Boolean).join(' ');
+  let melhor = null, frase = '';
+  for (const f of txt.split(/(?<=\.)\s+(?=[A-ZÀ-Ú])/)) {
+    if (!/saldo m[ií]nimo|valor m[ií]nimo|ticket m[ií]nimo|m[ií]nimo financiado/i.test(f)) continue;
+    for (const m of f.matchAll(/R\$\s*([\d.]+(?:,\d{1,2})?(?:\s*mil)?)/gi)) {
+      const v = valorBR(m[1]); if (v && v >= 500 && (melhor === null || v < melhor)) { melhor = v; frase = f.trim(); }
+    }
+  }
+  return melhor === null ? null : { valor: melhor, frase };
+}
+function comunicadosPort() {
+  const avisos = new Map(), somente = new Map();
+  for (const d of S.docs.values()) if (d.tipo === 'Comunicado' && d.status !== 'substituido' && d.status !== 'arquivado' && d.banco && (d.categorias || []).includes('Portabilidade')) {
+    avisos.set(norm(d.banco), (d.trechos || [])[0]?.secao || d.titulo);
+    if (Array.isArray(d.portaSomenteOrigens) && d.portaSomenteOrigens.length) somente.set(norm(d.banco), d.portaSomenteOrigens);
+  }
+  return { avisos, somente };
+}
+// Bancos com quadro de portabilidade inteiro suspenso (não aparecem em quadrosPort).
+function bancosPortSuspensos(conv) {
+  const pref = conv === 'SIAPE' ? 'port-siape-' : 'port-geral-';
+  const ativos = new Set(quadrosPort(conv).map(q => q.banco)), sus = new Set();
+  for (const it of S.index?.items || []) if (it.kind === 'T' && it.suspenso && String(it.docId || '').startsWith(pref) && !ativos.has(it.banco)) sus.add(it.banco);
+  return [...sus];
+}
+function simular(f) {
+  const out = { ok: [], nao: [], bloq: [], susp: [] };
+  const { avisos, somente } = comunicadosPort();
+  for (const b of bancosPortSuspensos(f.conv)) out.susp.push({ banco: b, motivo: 'Regras de portabilidade marcadas como suspensas no material' });
+  for (const q of quadrosPort(f.conv)) {
+    const idDest = idsEm(q.banco)[0] || norm(q.banco);
+    if (f.origem && idDest === f.origem) continue;
+    const r = S.simRegras[q.banco] || {};
+    const card = { banco: q.banco, linhas: [], alertas: [], sid: q.itens[0]?.docId };
+    const av = avisos.get(norm(q.banco)); if (av) card.alertas.push('Comunicado: ' + av);
+    if (r.obs) card.alertas.push(r.obs);
+    const lim = somente.get(norm(q.banco));
+    if (lim && f.origem && !lim.includes(f.origem)) { out.nao.push({ ...card, motivo: `Só está pagando portabilidade com origem ${lim.map(k => NOME_ORIGEM[k] || k).join(' ou ')} (comunicado)` }); continue; }
+    const ex = f.origem ? exigenciaDe(q, f.origem) : { pagas: null, obs: 'informe o banco de origem' };
+    if (ex.desconhecido) { out.susp.push({ banco: q.banco, motivo: 'Parcelas exigidas marcadas como suspensas no material' }); continue; }
+    if (ex.impedido) { out.bloq.push({ ...card, motivo: `Não porta contratos do ${NOME_ORIGEM[f.origem]}${ex.obs ? ' (' + ex.obs + ')' : ''}` }); continue; }
+    const motivos = [];
+    if (f.pagas !== null && ex.pagas !== null && f.pagas < ex.pagas) motivos.push(`Exige ${ex.pagas} parcelas pagas do ${NOME_ORIGEM[f.origem]}`);
+    const fp = fazPura(q);
+    if (f.produto === 'pura' && fp === false) motivos.push('Não faz port pura (só com refin)');
+    const sm = r.saldoMin ? { valor: +r.saldoMin, frase: 'regra cadastrada' } : saldoMinimoQuadro(q);
+    if (f.saldo !== null && sm && f.saldo < sm.valor) motivos.push(`Saldo mínimo: ${reais(sm.valor)}`);
+    if (f.idade !== null && r.idadeMin && f.idade < +r.idadeMin) motivos.push(`Idade mínima: ${r.idadeMin} anos`);
+    if (f.idade !== null && r.idadeMax && f.idade > +r.idadeMax) motivos.push(`Idade máxima: ${r.idadeMax} anos`);
+    if (f.especie && f.especie !== 'normal' && (r.especies || []).includes(f.especie)) motivos.push(`Não atende ${SIM_ESPECIES.find(e => e[0] === f.especie)?.[1] || f.especie}`);
+    card.linhas.push(['Parcelas mín.', ex.pagas !== null ? `${ex.pagas}${f.origem ? ` (origem: ${NOME_ORIGEM[f.origem]})` : ''}${ex.geral ? ' · regra geral' : ''}` : (ex.obs || 'conforme regra do banco')]);
+    if (sm) card.linhas.push(['Saldo mín.', reais(sm.valor) + (/taxa/i.test(sm.frase) ? ' (varia com a taxa)' : '')]);
+    card.linhas.push(['Port pura', fp === true ? 'Sim' : fp === false ? 'Não, só com refin' : 'Não informado']);
+    if ((f.idade !== null && !r.idadeMin && !r.idadeMax) || (f.especie && f.especie !== 'normal' && !r.especies)) card.alertas.push('Idade/espécie não constam no quadro: confirme no roteiro do banco');
+    if (motivos.length) out.nao.push({ ...card, motivo: motivos.join(' · ') }); else out.ok.push(card);
+  }
+  const ord = (a, b) => a.banco.localeCompare(b.banco, 'pt-BR');
+  Object.values(out).forEach(l => l.sort(ord));
+  return out;
+}
+const SIM_CSS = `.sim-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:10px 0 22px}
+.sim-card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.sim-card.nao{border-left-color:var(--bad);opacity:.85}.sim-card.bloq{border-left-color:var(--bad);opacity:.7}.sim-card.susp{border-left-color:var(--muted);opacity:.7}
+.sim-card h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center}.sim-ini{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:10.5px;font-weight:800;background:var(--accent-soft);color:var(--accent);flex:none}
+.sim-l{font-size:13px;color:var(--muted)}.sim-l b{color:var(--ink);font-weight:600}.sim-al{font-size:12.5px;color:var(--warn)}.sim-mot{font-size:13px;color:var(--bad)}.sim-card.susp .sim-mot{color:var(--muted)}
+.sim-g{font-size:16px;margin:6px 0 0;display:flex;gap:8px;align-items:center}.sim-g.ok{color:var(--ok)}.sim-g.nao{color:var(--bad)}.sim-g.susp{color:var(--muted)}
+.sim-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:18px 0 8px}.sim-stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.sim-stat small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.sim-stat b{font-size:26px}
+.sim-regras td{vertical-align:middle}.sim-regras input{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.sim-regras .esp{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px}`;
+function vSimulador() {
+  if (!$('#simCss')) { const st = document.createElement('style'); st.id = 'simCss'; st.textContent = SIM_CSS; document.head.appendChild(st); }
+  const f = S.simForm || { conv: 'INSS', produto: 'refin', origem: '', idade: '', saldo: '', pagas: '', especie: 'normal' };
+  const origens = Object.keys(NOME_ORIGEM).sort((a, b) => NOME_ORIGEM[a].localeCompare(NOME_ORIGEM[b], 'pt-BR'));
+  const opt = (v, t, sel) => `<option value="${esc(v)}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(t)}</option>`;
+  view().innerHTML = `
+    <div class="page-head"><div><div class="eyebrow">Ferramenta</div><h1>Simulador de elegibilidade</h1>
+      <p>Informe o perfil do cliente e veja quais bancos portam o contrato, quais estão bloqueados e por quê. Usa os quadros de portabilidade e os comunicados da base.</p></div></div>
+    <section class="panel">
+      <div class="panel-head"><h2>Perfil do cliente</h2><button class="btn btn-sm" type="button" id="simLimpar">Limpar</button></div>
+      <form id="simForm" class="form-grid">
+        <div class="field"><label for="simConv">Convênio</label><select id="simConv">${opt('INSS', 'INSS', f.conv)}${opt('SIAPE', 'SIAPE', f.conv)}</select></div>
+        <div class="field"><label for="simProd">Produto</label><select id="simProd">${opt('refin', 'Port. + Refinanciamento', f.produto)}${opt('pura', 'Portabilidade pura', f.produto)}</select></div>
+        <div class="field"><label for="simOrig">Banco de origem (contrato atual)</label><select id="simOrig" required>${opt('', 'Selecione…', f.origem)}${origens.map(k => opt(k, NOME_ORIGEM[k], f.origem)).join('')}</select></div>
+        <div class="field"><label for="simPagas">Parcelas pagas</label><input id="simPagas" type="number" min="0" max="200" inputmode="numeric" placeholder="Ex.: 24" value="${esc(f.pagas)}"></div>
+        <div class="field"><label for="simSaldo">Saldo devedor (R$)</label><input id="simSaldo" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 15000" value="${esc(f.saldo)}"></div>
+        <div class="field"><label for="simIdade">Idade do cliente</label><input id="simIdade" type="number" min="18" max="100" inputmode="numeric" placeholder="Ex.: 62" value="${esc(f.idade)}"></div>
+        <div class="field"><label for="simEsp">Espécie do benefício</label><select id="simEsp">${SIM_ESPECIES.map(([v, t]) => opt(v, t, f.especie)).join('')}</select></div>
+        <div class="field" style="justify-content:flex-end"><button class="btn btn-primary" type="submit">${svg('search', 15)} Simular bancos elegíveis</button></div>
+      </form>
+    </section>
+    <div id="simRes"></div>
+    ${S.isOwner ? `<section class="panel" style="margin-top:22px"><div class="panel-head"><h2>Regras extras do simulador · só você vê</h2></div>
+      <p class="small muted" style="margin:0 0 10px">Os quadros de portabilidade não trazem idade nem espécie. Preencha aqui o que souber de cada banco; o simulador passa a usar na hora. Campos vazios não bloqueiam.</p>
+      <div id="simRegras"></div></section>` : ''}
+    <p class="small muted" style="text-align:center;margin-top:18px">Baseado nos quadros de portabilidade da base (atualizados em 10 e 12/11/2026) e nos comunicados. Sujeito a mudanças: confirme no roteiro do banco.</p>`;
+  const ler = () => ({ conv: $('#simConv').value, produto: $('#simProd').value, origem: $('#simOrig').value, pagas: $('#simPagas').value, saldo: $('#simSaldo').value, idade: $('#simIdade').value, especie: $('#simEsp').value });
+  const rodar = () => {
+    const v = S.simForm = ler();
+    if (!v.origem) { $('#simRes').innerHTML = '<div class="note note-info" style="margin-top:14px">Escolha o banco de origem para simular.</div>'; return; }
+    const num = x => x === '' ? null : Number(x);
+    renderSim(simular({ conv: v.conv, produto: v.produto, origem: v.origem, pagas: num(v.pagas), saldo: num(v.saldo), idade: num(v.idade), especie: v.especie }), v);
+  };
+  $('#simForm').addEventListener('submit', e => { e.preventDefault(); rodar(); });
+  $('#simLimpar').addEventListener('click', () => { S.simForm = null; vSimulador(); });
+  if (f.origem) rodar();
+  if (S.isOwner) renderSimRegras();
+}
+function renderSim(r, v) {
+  const ini = b => esc(b.replace(/^banco\s+/i, '').replace(/[^A-Za-zÀ-ú0-9 ]/g, '').trim().slice(0, 2).toUpperCase());
+  const card = (c, tipo) => `<article class="sim-card ${tipo}"><h3><span class="sim-ini">${ini(c.banco)}</span>${esc(c.banco)}</h3>
+    ${(c.linhas || []).map(([k, val]) => `<div class="sim-l">${esc(k)}: <b>${esc(val)}</b></div>`).join('')}
+    ${c.motivo ? `<div class="sim-mot">${tipo === 'susp' ? '⏸' : '✕'} ${esc(c.motivo)}</div>` : ''}
+    ${(c.alertas || []).map(a => `<div class="sim-al">⚠ ${esc(a)}</div>`).join('')}</article>`;
+  const grupo = (titulo, cls, lista, tipo, vazio) => `<h2 class="sim-g ${cls}">${titulo} <span class="chip">${lista.length}</span></h2>${lista.length ? `<div class="sim-grid">${lista.map(c => card(c, tipo)).join('')}</div>` : `<p class="small muted" style="margin:6px 0 20px">${vazio}</p>`}`;
+  const o = NOME_ORIGEM[v.origem];
+  $('#simRes').innerHTML = `
+    <div class="sim-stats"><div class="sim-stat"><small>Elegíveis</small><b style="color:var(--ok)">${r.ok.length}</b></div><div class="sim-stat"><small>Não elegíveis</small><b style="color:var(--bad)">${r.nao.length}</b></div><div class="sim-stat"><small>Bloqueados</small><b style="color:var(--bad)">${r.bloq.length}</b></div><div class="sim-stat"><small>Suspensos</small><b style="color:var(--muted)">${r.susp.length}</b></div></div>
+    ${grupo('✓ Bancos elegíveis', 'ok', r.ok, 'ok', 'Nenhum banco da base atende esse perfil.')}
+    ${r.bloq.length ? grupo(`✕ Bloqueados: não compram ${esc(o)}`, 'nao', r.bloq, 'bloq', '') : ''}
+    ${r.nao.length ? grupo('✕ Não elegíveis', 'nao', r.nao, 'nao', '') : ''}
+    ${r.susp.length ? grupo('⏸ Suspensos', 'susp', r.susp, 'susp', '') : ''}`;
+}
+function renderSimRegras() {
+  const box = $('#simRegras'); if (!box) return;
+  const bancos = [...new Set([...quadrosPort('INSS'), ...quadrosPort('SIAPE')].map(q => q.banco))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const R = S.simRegras;
+  box.innerHTML = `<div class="tbl sim-regras" style="border:0;margin:0"><table>
+    <tr><td>Banco</td><td>Idade mín.</td><td>Idade máx.</td><td>Saldo mín. (R$)</td><td>Espécies que NÃO atende</td><td>Observação</td></tr>
+    ${bancos.map(b => { const r = R[b] || {}; return `<tr data-b="${esc(b)}"><td><b>${esc(b)}</b></td>
+      <td><input type="number" data-k="idadeMin" value="${esc(r.idadeMin || '')}" style="max-width:70px"></td>
+      <td><input type="number" data-k="idadeMax" value="${esc(r.idadeMax || '')}" style="max-width:70px"></td>
+      <td><input type="number" data-k="saldoMin" value="${esc(r.saldoMin || '')}" placeholder="do quadro" style="max-width:110px"></td>
+      <td><div class="esp">${SIM_ESPECIES.filter(e => e[0] !== 'normal').map(([v, t]) => `<label><input type="checkbox" data-esp="${v}" ${(r.especies || []).includes(v) ? 'checked' : ''} style="width:auto"> ${esc(t.replace(/ \(.*/, ''))}</label>`).join('')}</div></td>
+      <td><input data-k="obs" value="${esc(r.obs || '')}" maxlength="140"></td></tr>`; }).join('')}
+  </table></div>
+  <div style="margin-top:10px"><button class="btn btn-primary" type="button" id="simRegrasSalvar">Salvar regras</button></div>`;
+  $('#simRegrasSalvar').addEventListener('click', async () => {
+    const novo = {};
+    for (const tr of $$('tr[data-b]', box)) {
+      const r = {}; for (const i of $$('input[data-k]', tr)) if (i.value.trim()) r[i.dataset.k] = i.value.trim();
+      const esp = $$('input[data-esp]:checked', tr).map(i => i.dataset.esp); if (esp.length) r.especies = esp;
+      if (Object.keys(r).length) novo[tr.dataset.b] = r;
+    }
+    try { await S.db.doc('config/simulador').set({ bancos: novo, atualizadoEm: nowIso() }); S.simRegras = novo; toast('Regras do simulador salvas'); if (S.simForm?.origem) $('#simForm').requestSubmit(); }
+    catch { toast('Não foi possível salvar. Tente de novo.'); }
+  });
+}
 function vRecados() {
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Equipe NEXTT</div><h1>Recados operacionais</h1>
@@ -3004,6 +3167,7 @@ async function init() {
   if (user) { try { S.uid = await wait(user.id(), 5000); } catch {} try { S.isOwner = !!(await wait(user.isOwner(), 5000)); } catch {} }
   if (!db) { S.loaded.docs = true; S.noDb = true; dataChanged(); return; }
   const slowT = setTimeout(() => { S.slow = true; dataChanged(); }, 10000);
+  db.doc('config/simulador').onSnapshot(s => { S.simRegras = (s.exists && s.data()?.bancos) || {}; }, () => {});
   db.doc('config/catalogo').onSnapshot(s => { if (s.exists) { S.catalog = { ...DEFAULT_CATALOG, ...s.data() }; S.catalogExists = true; } dataChanged(); }, () => {});
   db.collection('docs').onSnapshot(s => { S.docs = new Map(s.docs.map(d => [d.id, d.data()])); if (!s.metadata.fromCache) { S.loaded.docs = true; clearTimeout(slowT); } dataChanged(); }, () => { S.loaded.docs = true; dataChanged(); });
   db.collection('tratativas').onSnapshot(s => { S.trats = new Map(s.docs.map(d => [d.id, d.data()])); S.loaded.trats = true; dataChanged(); }, () => {});
