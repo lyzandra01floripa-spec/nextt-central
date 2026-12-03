@@ -2993,9 +2993,10 @@ function simularGeral(f) {
     b.docs.push(d.titulo); if (tem === null) b.confirmar = true; porBanco.set(d.banco, b);
   }
   for (const b of porBanco.values()) {
-    const r = S.simRegras[b.banco] || {};
+    const rConv = S.simRegras[`${b.banco} · ${f.conv}`];
+    const r = rConv || S.simRegras[b.banco] || {};
     const card = { banco: b.banco, linhas: [['Material', b.docs.slice(0, 2).join(' · ') + (b.docs.length > 2 ? ` (+${b.docs.length - 2})` : '')]], alertas: [], link: '#banco-' + slug(b.banco) };
-    const inssSiape = ['inss', 'siape'].includes(norm(f.conv));
+    const inssSiape = !!rConv || ['inss', 'siape'].includes(norm(f.conv));
     // Regras extras foram cadastradas pensando em INSS/SIAPE: só valem nesses convênios.
     if (inssSiape && (r.idadeMin || r.idadeMax)) card.linhas.push(['Idade', `${r.idadeMin || '—'} a ${r.idadeMax || '—'} anos`]);
     if (inssSiape && r.obs) card.alertas.push(r.obs);
@@ -3101,7 +3102,8 @@ function renderSimRegras() {
   </table></div>
   <div style="margin-top:10px"><button class="btn btn-primary" type="button" id="simRegrasSalvar">Salvar regras</button></div>`;
   $('#simRegrasSalvar').addEventListener('click', async () => {
-    const novo = {};
+    const linhasTabela = $$('tr[data-b]', box).map(tr => tr.dataset.b);
+    const novo = Object.fromEntries(Object.entries(S.simRegras || {}).filter(([k]) => !linhasTabela.includes(k)));
     for (const tr of $$('tr[data-b]', box)) {
       const r = {}; for (const i of $$('input[data-k]', tr)) if (i.value.trim()) r[i.dataset.k] = i.value.trim();
       const esp = $$('input[data-esp]:checked', tr).map(i => i.dataset.esp); if (esp.length) r.especies = esp;
