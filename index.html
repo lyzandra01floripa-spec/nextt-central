@@ -571,12 +571,14 @@ function detectList(q, list) {
   return out;
 }
 // Bancos do catálogo + bancos que só aparecem nos documentos (ex.: Quali, Happy Consig), reconhecidos pelo nome ou pela 1ª palavra.
+const APELIDOS_BANCO = { Quali: ['qualy', 'qualli', 'quali bank'], 'Happy Consig': ['happy', 'rappy'], 'Santinvest': ['santivest', 'santinvest'], 'iCred': ['icred', 'i cred'] };
 function bancosConhecidos() {
   const cat = S.catalog.bancos || [];
   const ja = new Set(cat.map(b => norm(b.nome)));
   const extra = [...new Set([...S.docs.values()].map(d => d.banco).filter(Boolean))].filter(n => !ja.has(norm(n)));
   const primeira = n => norm(n).replace(/^banco\s+/, '').split(/[^a-z0-9+]+/)[0];
-  return [...cat, ...extra.map(n => ({ nome: n, aliases: primeira(n).length >= 4 ? [primeira(n)] : [] }))];
+  return [...cat, ...extra.map(n => ({ nome: n, aliases: primeira(n).length >= 4 ? [primeira(n)] : [] }))]
+    .map(b => APELIDOS_BANCO[b.nome] ? { ...b, aliases: [...(b.aliases || []), ...APELIDOS_BANCO[b.nome]] } : b);
 }
 const detectBancos = q => detectList(q, bancosConhecidos());
 const detectConvenios = q => detectList(q, S.catalog.convenios || []);
@@ -1326,7 +1328,9 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
         : `RESPOSTA: Ainda não há roteiro do ${pr.banco}${pr.conv ? ' para ' + pr.conv : ''} na base para gerar o PDF.`, srcMap, true, question);
       answer.status = pr.ids.length ? 'confirmada' : 'nao_localizada';
       answer.banco = pr.banco; answer.convenio = pr.conv || '';
-      if (pr.ids.length) answer.pdf = { ids: pr.ids, titulo, docs: pr.ids.map(id => S.docs.get(id)?.titulo).filter(Boolean) };
+      if (pr.ids.length) answer.pdf = { ids: pr.ids, titulo, docs: pr.ids.map(id => S.docs.get(id)?.titulo).filter(Boolean),
+        originais: pr.ids.map(id => S.docs.get(id)).filter(d => d?.arquivoOriginal?.caminho).map(d => ({ titulo: d.titulo, caminho: d.arquivoOriginal.caminho, nome: d.arquivoOriginal.nome })) };
+      if (answer.pdf?.originais.length) answer.resposta = `Aqui está o roteiro original do ${pr.banco}${pr.conv ? ' (' + pr.conv + ')' : ''} em PDF, do jeito que foi enviado. Clique para baixar.`;
       return { answer, fontes: [], imgText: '' };
     }
     const cc = conferirCodigo(question, filterBank);
@@ -1441,7 +1445,8 @@ function renderAnswer(m, msgIndex, ctx = 'chat') {
     ${(a.campos || []).length ? `<div class="by-field">${a.campos.map(c => `<div class="field-box"><div class="field-box-h">${esc(c.campo)}</div><div>${esc(c.texto)}${tag(c)}${pills(c.fontes)}</div></div>`).join('')}</div>` : ''}
     ${(a.porBanco || []).length ? `<div class="by-bank">${a.porBanco.map(b => `<div class="bank-box"><div class="bank-box-h">${esc(b.banco)}</div><div>${esc(b.texto)}${tag(b)}${pills(b.fontes)}</div></div>`).join('')}</div>` : ''}
     ${a.esclarecer && a.status !== 'nao_localizada' ? `<div class="clarify"><strong>Preciso saber:</strong> ${esc(a.esclarecer)}</div>` : ''}
-    ${a.pdf ? `<div class="ans-sec"><div class="ans-lbl">Documentos no PDF</div><ul>${a.pdf.docs.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div style="margin-top:8px"><button class="btn btn-primary" type="button" data-act="baixarPdf" data-ids="${esc(a.pdf.ids.join(','))}" data-t="${esc(a.pdf.titulo)}">${svg('book', 16)} Baixar PDF</button></div></div>` : ''}
+    ${a.pdf?.originais?.length ? `<div class="ans-sec"><div class="ans-lbl">Roteiro original (PDF)</div><div class="stack" style="gap:8px">${a.pdf.originais.map(o => `<div class="row" style="justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><span><b>${esc(o.nome || 'roteiro.pdf')}</b><br><span class="small muted">${esc(o.titulo)}</span></span><button class="btn btn-primary btn-sm" type="button" data-act="baixarOriginal" data-p="${esc(o.caminho)}" data-n="${esc(o.nome || '')}">${svg('book', 15)} Baixar</button></div>`).join('')}</div></div>` : ''}
+    ${a.pdf ? `<div class="ans-sec"><div class="ans-lbl">${a.pdf.originais?.length ? 'Resumo da base em PDF (todos os documentos do banco)' : 'Documentos no PDF'}</div>${a.pdf.originais?.length ? '' : '<div class="small muted" style="margin-bottom:6px">O PDF original deste banco ainda não foi enviado ao site; segue o roteiro como está cadastrado na base.</div>'}<ul>${a.pdf.docs.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div style="margin-top:8px"><button class="btn ${a.pdf.originais?.length ? '' : 'btn-primary'}" type="button" data-act="baixarPdf" data-ids="${esc(a.pdf.ids.join(','))}" data-t="${esc(a.pdf.titulo)}">${svg('book', 16)} ${a.pdf.originais?.length ? 'Baixar resumo em PDF' : 'Baixar PDF'}</button></div></div>` : ''}
     ${divs}${blocks}${sug}${actions}
   </div>`;
 }
@@ -2088,6 +2093,7 @@ LIVE.baseList = el => {
 
 let focusIdx = null;
 function vDocumento(id) {
+  setTimeout(() => $('[data-anexar-original]')?.addEventListener('change', e => anexarOriginal(e.target.dataset.anexarOriginal, e.target.files?.[0])), 0);
   const d = S.docs.get(id);
   if (!d) { view().innerHTML = S.loaded.docs ? '<div class="empty">Documento não encontrado. Ele pode ter sido excluído.</div>' : '<div class="empty">Carregando…</div>'; return; }
   const repl = d.substituidoPor && S.docs.get(d.substituidoPor);
@@ -2097,6 +2103,8 @@ function vDocumento(id) {
       <div class="row">
         <button class="btn btn-sm" type="button" data-act="askDoc" data-id="${esc(id)}">${svg('chat', 15)} Perguntar sobre ele</button>
         ${d.origem?.assetUrl && /^\/_blob\/|^https:\/\//.test(d.origem.assetUrl) ? `<a class="btn btn-sm" href="${esc(d.origem.assetUrl)}" target="_blank" rel="noopener">Arquivo original</a>` : ''}
+        ${botaoOriginal(d, 'Baixar original (PDF)')}
+        ${S.isOwner ? `<label class="btn btn-sm" style="cursor:pointer">${svg('clip', 15)} ${d.arquivoOriginal ? 'Trocar PDF original' : 'Anexar PDF original'}<input type="file" accept="application/pdf" hidden data-anexar-original="${esc(id)}"></label>` : ''}
         <button class="btn btn-sm" type="button" data-act="editDoc" data-id="${esc(id)}">${svg('edit', 15)} Editar dados</button>
         <button class="btn btn-sm btn-danger" type="button" data-act="delDoc" data-id="${esc(id)}">${svg('trash', 15)} Excluir</button>
       </div></div>
@@ -2368,7 +2376,7 @@ function vBanco(sl) {
     <div class="page-head"><div><div class="eyebrow"><a href="#bancos" style="text-decoration:none">Bancos</a></div><h1>${esc(b.nome)}</h1><p>${b.docs} documentos · ${b.trats} tratativas</p></div>
       <div class="row"><button class="btn btn-primary" type="button" data-act="askBank" data-b="${esc(b.nome)}">${svg('chat', 16)} Perguntar sobre o ${esc(b.nome)}</button>${docsDoRoteiro(b.nome, '').length ? `<button class="btn" type="button" data-act="baixarPdf" data-ids="${esc(docsDoRoteiro(b.nome, '').join(','))}" data-t="${esc('Roteiro ' + b.nome)}">${svg('book', 16)} Baixar roteiro em PDF</button>` : ''}<a class="btn" href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">${svg('plus', 16)} Adicionar material</a></div></div>
     <div class="grid2" style="align-items:start">
-      <div class="stack">${convs.map(cv => `<section class="panel"><div class="panel-head"><h2>${esc(cv)}</h2>${(() => { const ids = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.status !== 'substituido' && d.status !== 'arquivado' && d.tipo !== 'Matriz').map(([id]) => id); return ids.length ? `<button class="btn btn-sm btn-ghost" type="button" data-act="baixarPdf" data-ids="${esc(ids.join(','))}" data-t="${esc('Roteiro ' + b.nome + (cv !== 'Geral' ? ' – ' + cv : ''))}">${svg('book', 14)} PDF</button>` : ''; })()}</div><div class="list">${docs.filter(([, d]) => (d.convenio || 'Geral') === cv).map(([id, d]) => `<a class="li" href="#documento-${esc(id)}"><div class="li-main"><div class="li-title">${esc(d.titulo)}</div><div class="li-sub">${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}</div></a>`).join('')}</div></section>`).join('') || `<div class="empty">Nenhum roteiro do ${esc(b.nome)} na base ainda. <a href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">Adicionar material</a>.</div>`}</div>
+      <div class="stack">${convs.map(cv => `<section class="panel">${(() => { const ors = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.arquivoOriginal?.caminho); return ors.length ? `<div class="row" style="margin-bottom:10px">${ors.map(([, d]) => botaoOriginal(d, 'Original: ' + (d.arquivoOriginal.nome || 'PDF'), 'btn btn-sm btn-primary')).join('')}</div>` : ''; })()}<div class="panel-head"><h2>${esc(cv)}</h2>${(() => { const ids = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.status !== 'substituido' && d.status !== 'arquivado' && d.tipo !== 'Matriz').map(([id]) => id); return ids.length ? `<button class="btn btn-sm btn-ghost" type="button" data-act="baixarPdf" data-ids="${esc(ids.join(','))}" data-t="${esc('Roteiro ' + b.nome + (cv !== 'Geral' ? ' – ' + cv : ''))}">${svg('book', 14)} PDF</button>` : ''; })()}</div><div class="list">${docs.filter(([, d]) => (d.convenio || 'Geral') === cv).map(([id, d]) => `<a class="li" href="#documento-${esc(id)}"><div class="li-main"><div class="li-title">${esc(d.titulo)}</div><div class="li-sub">${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}</div></a>`).join('')}</div></section>`).join('') || `<div class="empty">Nenhum roteiro do ${esc(b.nome)} na base ainda. <a href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">Adicionar material</a>.</div>`}</div>
       <div class="stack">
         <section class="panel"><div class="panel-head"><h2>Assuntos</h2></div><div class="cats">${[...cats.entries()].sort((a, c) => c[1] - a[1]).map(([c, n]) => `<a class="chip chip-btn" href="#categoria-${slug(c)}" data-act="catBank" data-b="${esc(b.nome)}">${esc(c)} · ${n}</a>`).join('') || '<span class="muted small">Sem assuntos ainda.</span>'}</div></section>
         <section class="panel"><div class="panel-head"><h2>Tratativas</h2><a href="#tratativas" data-act="newTratBank" data-b="${esc(b.nome)}">Registrar</a></div>${trats.length ? `<div class="list">${trats.map(([id, t]) => tratRowLink(id, t)).join('')}</div>` : '<div class="empty">Nenhuma tratativa deste banco.</div>'}</section>
@@ -3306,6 +3314,27 @@ function pedidoRoteiro(question) {
   if (!ids.length && conv) ids = docsDoRoteiro(banco, '');
   return ids.length ? { banco, conv: ids.length && conv && docsDoRoteiro(banco, conv).length ? conv : '', ids } : { banco, conv, ids: [] };
 }
+/* ---- PDF original do roteiro: fica no armazenamento "roteiros" (só a equipe baixa; só a proprietária anexa) ---- */
+async function baixarOriginal(caminho, nome) {
+  const sb = window.NEXTT_SB; if (!sb || !caminho) { toast('Arquivo indisponível.'); return; }
+  toast('Abrindo o roteiro original…');
+  const { data, error } = await sb.storage.from('roteiros').createSignedUrl(caminho, 600, { download: nome || true });
+  if (error || !data?.signedUrl) { toast('Não foi possível baixar o arquivo. Tente de novo.'); return; }
+  const a = document.createElement('a'); a.href = data.signedUrl; a.rel = 'noopener'; a.download = nome || ''; document.body.appendChild(a); a.click(); a.remove();
+}
+async function anexarOriginal(id, arquivo) {
+  const d = S.docs.get(id), sb = window.NEXTT_SB; if (!d || !sb || !arquivo) return;
+  if (!/pdf$/i.test(arquivo.type || arquivo.name)) { toast('Envie o roteiro em PDF.'); return; }
+  const nome = arquivo.name.replace(/[^\w.\- ]+/g, '_');
+  const caminho = `${id}/${nome}`;
+  toast('Enviando o PDF original…');
+  const { error } = await sb.storage.from('roteiros').upload(caminho, arquivo, { contentType: 'application/pdf', upsert: true });
+  if (error) { toast('Não foi possível enviar: ' + (error.message || 'erro')); return; }
+  const ao = { caminho, nome: arquivo.name, tamanho: arquivo.size, enviadoEm: new Date().toISOString().slice(0, 10) };
+  if (await write(() => S.db.doc('docs/' + id).update({ arquivoOriginal: ao }), 'PDF original anexado')) { S.docs.set(id, { ...d, arquivoOriginal: ao }); vDocumento(id); }
+}
+const botaoOriginal = (d, rotulo = 'Baixar roteiro original (PDF)', cls = 'btn btn-sm') => d?.arquivoOriginal?.caminho
+  ? `<button class="${cls}" type="button" data-act="baixarOriginal" data-p="${esc(d.arquivoOriginal.caminho)}" data-n="${esc(d.arquivoOriginal.nome || '')}">${svg('book', 15)} ${esc(rotulo)}</button>` : '';
 function vRecados() {
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Equipe NEXTT</div><h1>Recados operacionais</h1>
@@ -3452,6 +3481,7 @@ const ACT = {
   },
   logout: async () => { try { await fetch('/api/logout', { method: 'POST' }); } catch {} location.href = 'login.html'; },
   eqCopy: () => copiarTexto($('#eqTxt')?.value || '', 'Mensagem copiada'),
+  baixarOriginal: el => baixarOriginal(el.dataset.p, el.dataset.n),
   baixarPdf: el => gerarPdfRoteiro(String(el.dataset.ids || '').split(',').filter(Boolean), el.dataset.t || 'Roteiro'),
   eqReset: el => eqAcao({ op: 'reset', id: el.dataset.id }, el.dataset.nome, el.dataset.login),
   eqAtivo: el => eqAcao({ op: 'ativo', id: el.dataset.id, ativo: el.dataset.v === '1' }),
