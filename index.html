@@ -3130,7 +3130,7 @@ const MATRIZ_CSS = `.mx-stats{display:grid;grid-template-columns:repeat(auto-fil
 function matrizes() { return [...S.docs].filter(([, d]) => d.tipo === 'Matriz' && d.matriz && d.status !== 'arquivado').map(([id, d]) => ({ id, d })).sort((a, b) => String(a.d.titulo).localeCompare(String(b.d.titulo), 'pt-BR')); }
 function matrizTrechos(d) {
   const cols = d.matriz.colunas || [];
-  return (d.matriz.linhas || []).map(l => {
+  return (d.matriz.linhas || []).filter(l => cols.some(c => c.tipo === 'sim' ? l[c.k] === true || l[c.k] === false : String(l[c.k] || '').trim())).map(l => {
     const partes = cols.map(c => c.tipo === 'sim' ? `${c.t}: ${l[c.k] === true ? 'faz' : l[c.k] === false ? 'NÃO faz' : 'não informado'}` : `${c.t}: ${l[c.k] || '-'}`);
     return { secao: `${d.titulo} – ${l.banco}`, operacoes: [], categorias: d.categorias || [],
       texto: `${l.banco} — ${d.titulo}.\n${partes.join('\n')}\n(Matriz atualizada em ${fmtDate(d.atualizadoEm) || d.atualizadoEm || '-'}.)` };
@@ -3150,13 +3150,14 @@ function vMatriz(id) {
   const sims = cols.filter(c => c.tipo === 'sim');
   const editando = S.isOwner && S.mxEdit === id;
   const marca = v => v === true ? '<span class="mx-ok" title="Faz">✓</span>' : v === false ? '<span class="mx-no" title="Não faz">✗</span>' : '<span class="mx-na">—</span>';
+  const marcaVer = v => v === true || v === false ? marca(v) : '';
   view().innerHTML = `
     <div class="small muted" style="margin-bottom:6px"><a href="#matrizes">Matrizes</a> › ${esc(d.titulo)}</div>
     <div class="page-head"><div><h1>${esc(d.titulo)}</h1><p>Atualizado em ${esc(fmtDate(d.atualizadoEm) || '-')}${d.subtitulo ? ' · ' + esc(d.subtitulo) : ''}</p></div>
       <div class="row"><input id="mxBusca" type="search" placeholder="Buscar banco…" style="padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)">
       ${S.isOwner ? (editando ? `<button class="btn btn-primary" type="button" id="mxSalvar">Salvar</button><button class="btn" type="button" id="mxCancelar">Cancelar</button>` : `<button class="btn" type="button" id="mxEditar">${svg('edit', 15)} Editar</button>`) : ''}</div></div>
     <div class="mx-stats">
-      <div class="mx-stat"><small>Total de bancos</small><b style="color:var(--info)">${linhas.length}</b><span>${linhas.length === 1 ? 'banco na matriz' : 'bancos na matriz'}</span></div>
+      <div class="mx-stat"><small>Total de bancos</small><b style="color:var(--info)">${linhas.length}</b><span>${(() => { const p = linhas.filter(l => cols.some(c => c.tipo === 'sim' ? typeof l[c.k] === 'boolean' : String(l[c.k] || '').trim())).length; return p === linhas.length ? 'todos preenchidos' : `${p} preenchidos · ${linhas.length - p} em branco`; })()}</span></div>
       ${d.destaque ? `<div class="mx-stat"><small>${esc(d.destaque.t)}</small><b style="color:var(--warn)">${esc(d.destaque.v)}</b><span>${esc(d.destaque.d || '')}</span></div>` : ''}
       <div class="mx-stat"><small>Produtos</small><b style="color:var(--ok)">${sims.length}</b><span>${esc(sims.map(c => c.t).join(', '))}</span></div>
     </div>
@@ -3165,7 +3166,7 @@ function vMatriz(id) {
       <div class="mx-wrap" style="border:0;border-radius:0"><table class="mx-tab"><thead><tr><th>Banco</th>${cols.map(c => `<th class="${c.tipo === 'sim' ? 'c' : ''}">${esc(c.t)}</th>`).join('')}${editando ? '<th></th>' : ''}</tr></thead>
       <tbody id="mxCorpo">${linhas.map((l, i) => editando
         ? `<tr data-i="${i}"><td><input type="text" data-k="banco" value="${esc(l.banco)}"></td>${cols.map(c => c.tipo === 'sim' ? `<td class="c"><button type="button" class="mx-t" data-k="${c.k}" data-v="${l[c.k] === true ? '1' : l[c.k] === false ? '0' : ''}">${marca(l[c.k])}</button></td>` : `<td><input type="text" data-k="${c.k}" value="${esc(l[c.k] || '')}"></td>`).join('')}<td><button class="btn btn-sm btn-ghost" type="button" data-rm="${i}" title="Remover linha">${svg('trash', 14)}</button></td></tr>`
-        : `<tr data-b="${esc(norm(l.banco))}"><td><b>${esc(l.banco)}</b></td>${cols.map(c => c.tipo === 'sim' ? `<td class="c">${marca(l[c.k])}</td>` : `<td>${esc(l[c.k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        : `<tr data-b="${esc(norm(l.banco))}"><td><b>${esc(l.banco)}</b></td>${cols.map(c => c.tipo === 'sim' ? `<td class="c">${marcaVer(l[c.k])}</td>` : `<td>${esc(l[c.k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       ${editando ? '<div style="padding:12px 18px"><button class="btn btn-sm" type="button" id="mxAdd">+ Adicionar banco</button> <span class="small muted">Clique nos ✓/✗ para alternar: ✓ faz, ✗ não faz, — não informado.</span></div>' : ''}
     </section>
     ${d.origem?.arquivo ? `<p class="small muted" style="margin-top:12px">Fonte: ${esc(d.origem.arquivo)}</p>` : ''}`;
