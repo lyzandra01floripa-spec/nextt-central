@@ -2912,7 +2912,8 @@ function simular(f) {
   Object.values(out).forEach(l => l.sort(ord));
   return out;
 }
-const SIM_CSS = `.sim-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:10px 0 22px}
+const SIM_CSS = `#simForm [data-c][hidden]{display:none!important}
+.sim-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:10px 0 22px}
 .sim-card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .sim-card.nao{border-left-color:var(--bad);opacity:.85}.sim-card.bloq{border-left-color:var(--bad);opacity:.7}.sim-card.susp{border-left-color:var(--muted);opacity:.7}
 .sim-card h3{margin:0 0 4px;font-size:15px;display:flex;gap:8px;align-items:center}.sim-ini{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:10.5px;font-weight:800;background:var(--accent-soft);color:var(--accent);flex:none}
@@ -2920,47 +2921,158 @@ const SIM_CSS = `.sim-grid{display:grid;grid-template-columns:repeat(auto-fill,m
 .sim-g{font-size:16px;margin:6px 0 0;display:flex;gap:8px;align-items:center}.sim-g.ok{color:var(--ok)}.sim-g.nao{color:var(--bad)}.sim-g.susp{color:var(--muted)}
 .sim-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:18px 0 8px}.sim-stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.sim-stat small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.sim-stat b{font-size:26px}
 .sim-regras td{vertical-align:middle}.sim-regras input{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.sim-regras .esp{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px}`;
+/* ---- Simulador: convênios, produtos e espécies conforme a base ---- */
+const SIM_ESP_INSS = [['normal', 'Aposentadoria (idade, tempo ou especial)'], ['pensao', 'Pensão por morte'], ['32', 'Espécie 32 (invalidez)'], ['92', 'Espécie 92 (invalidez)'], ['invalidez', 'Outra invalidez (4, 5, 6, 33, 34, 51, 83)'], ['87', 'LOAS 87 (pessoa com deficiência)'], ['88', 'LOAS 88 (pessoa idosa)']];
+const SIM_ESP_SIAPE = [['servidor', 'Servidor ativo'], ['aposentado', 'Aposentado'], ['pensionista', 'Pensionista']];
+function simConvenios() {
+  const cs = new Set(['INSS', 'SIAPE']);
+  for (const d of S.docs.values()) if (d.convenio && d.status !== 'substituido' && d.status !== 'arquivado') cs.add(d.convenio);
+  const ordem = ['INSS', 'SIAPE', 'FGTS', 'Consignado CLT'];
+  return [...cs].sort((a, b) => ((ordem.indexOf(a) + 1) || 99) - ((ordem.indexOf(b) + 1) || 99) || a.localeCompare(b, 'pt-BR'));
+}
+function simProdutos(conv) {
+  const n = norm(conv);
+  if (n === 'inss' || n === 'siape') return [['portrefin', 'Port. + Refinanciamento'], ['pura', 'Portabilidade pura'], ['novo', 'Contrato novo (margem livre)'], ['refin', 'Refinanciamento'], ['cartao', 'Cartão consignado']];
+  if (n === 'fgts') return [['fgts', 'Antecipação do saque-aniversário']];
+  if (/clt/.test(n)) return [['novo', 'Contrato novo']];
+  if (/credito pessoal/.test(n)) return [['cp', 'Crédito pessoal']];
+  return [['novo', 'Contrato novo'], ['refin', 'Refinanciamento'], ['pura', 'Portabilidade']];
+}
+const simEspecies = conv => norm(conv) === 'inss' ? SIM_ESP_INSS : norm(conv) === 'siape' ? SIM_ESP_SIAPE : [];
+const SIM_OP = { novo: 'Contrato novo', refin: 'Refinanciamento', pura: 'Portabilidade', portrefin: 'Portabilidade', cartao: 'Cartão consignado', cp: 'Crédito pessoal' };
+const simCampos = (conv, prod) => {
+  const port = ['pura', 'portrefin'].includes(prod) && ['inss', 'siape'].includes(norm(conv));
+  return { origem: port, pagas: port || prod === 'refin', saldo: port, idade: true, especie: prod !== 'fgts' && simEspecies(conv).length > 0, saques: prod === 'fgts', analf: prod === 'fgts' };
+};
+// FGTS: lê o quadro "Regra | Condição" de cada banco (idade, quantidade de saques, analfabeto, valores).
+function quadroFGTS(d) {
+  const row = nome => { for (const t of d.trechos || []) for (const l of String(t.texto).split('\n')) { const [k, ...v] = l.split('|'); if (v.length && new RegExp(nome, 'i').test(norm(k))) return v.join('|').trim(); } return ''; };
+  const idadeTxt = row('politica de idade'), vezes = row('opera em quantas'), analf = row('atende analfabeto');
+  const mi = norm(idadeTxt).match(/de\s*(\d{2})\s*(?:anos\s*)?ate\s*(\d{2})/);
+  let max = null; const nv = norm(vezes);
+  const atual = nv.match(/a partir de[^,;.]*|ate\s*\d+\s*\w*\s*a partir de/);
+  const recente = nv.match(/ate\s*(\d+)\s*(?:saques?|parcelas?)?\s*a partir de/);
+  if (recente) max = +recente[1]; else { const ns = [...nv.matchAll(/(?:ate|a)\s*(\d+)/g)].map(m => +m[1]); if (ns.length) max = Math.max(...ns); }
+  return { idadeMin: mi ? +mi[1] : null, idadeMax: mi ? +mi[2] : null, idadeTxt, saquesMax: max, vezes, analfabeto: analf ? !/^n[aã]o/i.test(analf.trim()) : null, analfTxt: analf, vmin: row('valor minimo'), vmax: row('valor maximo'), atual };
+}
+function simularFGTS(f) {
+  const out = { ok: [], nao: [], bloq: [], susp: [] };
+  for (const [id, d] of S.docs) {
+    if (!id.startsWith('fgts-') || d.status === 'substituido' || d.status === 'arquivado') continue;
+    const q = quadroFGTS(d), r = S.simRegras[d.banco] || {}, card = { banco: d.banco, linhas: [], alertas: [] };
+    if (q.idadeTxt) card.linhas.push(['Idade', q.idadeTxt.replace(/\.\s*$/, '')]);
+    if (q.vezes) card.linhas.push(['Saques', q.vezes]);
+    if (q.vmin) card.linhas.push(['Valor mín.', q.vmin]);
+    if (q.vmax) card.linhas.push(['Valor máx.', q.vmax]);
+    if (q.analfTxt) card.linhas.push(['Analfabeto', q.analfTxt]);
+    if (/pb|ap|to/i.test(q.idadeTxt) && /para clientes de/i.test(q.idadeTxt)) card.alertas.push('Regra de idade diferente para PB, AP e TO');
+    const mot = [];
+    if (f.idade !== null && q.idadeMin !== null && (f.idade < q.idadeMin || f.idade > q.idadeMax)) mot.push(`Idade de ${q.idadeMin} a ${q.idadeMax} anos`);
+    if (f.saques !== null && q.saquesMax !== null && f.saques > q.saquesMax) mot.push(`Antecipa no máximo ${q.saquesMax} saque${q.saquesMax > 1 ? 's' : ''}`);
+    if (f.analf && q.analfabeto === false) mot.push('Não atende analfabeto');
+    (mot.length ? out.nao : out.ok).push(mot.length ? { ...card, motivo: mot.join(' · ') } : card);
+  }
+  Object.values(out).forEach(l => l.sort((a, b) => a.banco.localeCompare(b.banco, 'pt-BR')));
+  return out;
+}
+// Demais produtos/convênios: bancos com material desse convênio e produto + regras extras cadastradas.
+function simularGeral(f) {
+  const out = { ok: [], nao: [], bloq: [], susp: [] };
+  const op = SIM_OP[f.produto] || '';
+  const porBanco = new Map();
+  for (const [id, d] of S.docs) {
+    if (d.status === 'substituido' || d.status === 'arquivado' || !d.banco || norm(d.convenio || '') !== norm(f.conv) || id.startsWith('port-')) continue;
+    const opsDoc = new Set([...(d.operacoes || []), ...(d.trechos || []).flatMap(t => t.operacoes || [])]);
+    const texto = (d.trechos || []).map(t => t.secao + ' ' + t.texto).join(' ');
+    let tem;
+    if (f.produto === 'cartao') tem = /cart[aã]o consignado|\brmc\b|\brcc\b|cart[aã]o benef[ií]cio/i.test(texto);
+    else if (opsDoc.size) tem = opsDoc.has(op) || (op === 'Portabilidade' && opsDoc.has('Refinanciamento de portabilidade'));
+    else tem = null; // material sem operação marcada: entra como "confirmar"
+    if (tem === false) continue;
+    const b = porBanco.get(d.banco) || { banco: d.banco, docs: [], confirmar: false };
+    b.docs.push(d.titulo); if (tem === null) b.confirmar = true; porBanco.set(d.banco, b);
+  }
+  for (const b of porBanco.values()) {
+    const r = S.simRegras[b.banco] || {};
+    const card = { banco: b.banco, linhas: [['Material', b.docs.slice(0, 2).join(' · ') + (b.docs.length > 2 ? ` (+${b.docs.length - 2})` : '')]], alertas: [], link: '#banco-' + slug(b.banco) };
+    const inssSiape = ['inss', 'siape'].includes(norm(f.conv));
+    // Regras extras foram cadastradas pensando em INSS/SIAPE: só valem nesses convênios.
+    if (inssSiape && (r.idadeMin || r.idadeMax)) card.linhas.push(['Idade', `${r.idadeMin || '—'} a ${r.idadeMax || '—'} anos`]);
+    if (inssSiape && r.obs) card.alertas.push(r.obs);
+    if (b.confirmar) card.alertas.push('O material não indica o produto: confirme no roteiro se o banco faz ' + (SIM_OP[f.produto] || 'essa operação').toLowerCase());
+    const mot = [];
+    if (inssSiape && f.idade !== null && r.idadeMin && f.idade < +r.idadeMin) mot.push(`Idade mínima: ${r.idadeMin} anos`);
+    if (inssSiape && f.idade !== null && r.idadeMax && f.idade > +r.idadeMax) mot.push(`Idade máxima: ${r.idadeMax} anos`);
+    if (f.especie && (r.especies || []).includes(f.especie)) mot.push(`Não atende ${(simEspecies(f.conv).find(e => e[0] === f.especie) || [, f.especie])[1]}`);
+    if (!mot.length && !(inssSiape && (r.idadeMin || r.idadeMax)) && f.idade !== null) card.alertas.push('Idade não cadastrada: confira no roteiro');
+    (mot.length ? out.nao : out.ok).push(mot.length ? { ...card, motivo: mot.join(' · ') } : card);
+  }
+  Object.values(out).forEach(l => l.sort((a, b) => a.banco.localeCompare(b.banco, 'pt-BR')));
+  return out;
+}
 function vSimulador() {
   if (!$('#simCss')) { const st = document.createElement('style'); st.id = 'simCss'; st.textContent = SIM_CSS; document.head.appendChild(st); }
-  const f = S.simForm || { conv: 'INSS', produto: 'refin', origem: '', idade: '', saldo: '', pagas: '', especie: 'normal' };
+  const f = S.simForm || { conv: 'INSS', produto: 'portrefin', origem: '', idade: '', saldo: '', pagas: '', especie: 'normal', saques: '', analf: '' };
   const origens = Object.keys(NOME_ORIGEM).sort((a, b) => NOME_ORIGEM[a].localeCompare(NOME_ORIGEM[b], 'pt-BR'));
   const opt = (v, t, sel) => `<option value="${esc(v)}" ${String(sel) === String(v) ? 'selected' : ''}>${esc(t)}</option>`;
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Ferramenta</div><h1>Simulador de elegibilidade</h1>
-      <p>Informe o perfil do cliente e veja quais bancos portam o contrato, quais estão bloqueados e por quê. Usa os quadros de portabilidade e os comunicados da base.</p></div></div>
+      <p>Escolha o convênio e o produto, informe o perfil do cliente e veja quais bancos atendem e por quê. Usa os quadros, roteiros e comunicados da base.</p></div></div>
     <section class="panel">
       <div class="panel-head"><h2>Perfil do cliente</h2><button class="btn btn-sm" type="button" id="simLimpar">Limpar</button></div>
       <form id="simForm" class="form-grid">
-        <div class="field"><label for="simConv">Convênio</label><select id="simConv">${opt('INSS', 'INSS', f.conv)}${opt('SIAPE', 'SIAPE', f.conv)}</select></div>
-        <div class="field"><label for="simProd">Produto</label><select id="simProd">${opt('refin', 'Port. + Refinanciamento', f.produto)}${opt('pura', 'Portabilidade pura', f.produto)}</select></div>
-        <div class="field"><label for="simOrig">Banco de origem (contrato atual)</label><select id="simOrig" required>${opt('', 'Selecione…', f.origem)}${origens.map(k => opt(k, NOME_ORIGEM[k], f.origem)).join('')}</select></div>
-        <div class="field"><label for="simPagas">Parcelas pagas</label><input id="simPagas" type="number" min="0" max="200" inputmode="numeric" placeholder="Ex.: 24" value="${esc(f.pagas)}"></div>
-        <div class="field"><label for="simSaldo">Saldo devedor (R$)</label><input id="simSaldo" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 15000" value="${esc(f.saldo)}"></div>
-        <div class="field"><label for="simIdade">Idade do cliente</label><input id="simIdade" type="number" min="18" max="100" inputmode="numeric" placeholder="Ex.: 62" value="${esc(f.idade)}"></div>
-        <div class="field"><label for="simEsp">Espécie do benefício</label><select id="simEsp">${SIM_ESPECIES.map(([v, t]) => opt(v, t, f.especie)).join('')}</select></div>
+        <div class="field"><label for="simConv">Convênio</label><select id="simConv">${simConvenios().map(c => opt(c, c, f.conv)).join('')}</select></div>
+        <div class="field"><label for="simProd">Produto</label><select id="simProd"></select></div>
+        <div class="field" data-c="origem"><label for="simOrig">Banco de origem (contrato atual)</label><select id="simOrig">${opt('', 'Selecione…', f.origem)}${origens.map(k => opt(k, NOME_ORIGEM[k], f.origem)).join('')}</select></div>
+        <div class="field" data-c="pagas"><label for="simPagas">Parcelas pagas</label><input id="simPagas" type="number" min="0" max="200" inputmode="numeric" placeholder="Ex.: 24" value="${esc(f.pagas)}"></div>
+        <div class="field" data-c="saldo"><label for="simSaldo">Saldo devedor (R$)</label><input id="simSaldo" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex.: 15000" value="${esc(f.saldo)}"></div>
+        <div class="field" data-c="idade"><label for="simIdade">Idade do cliente</label><input id="simIdade" type="number" min="16" max="100" inputmode="numeric" placeholder="Ex.: 62" value="${esc(f.idade)}"></div>
+        <div class="field" data-c="especie"><label for="simEsp" id="simEspLbl">Espécie do benefício</label><select id="simEsp"></select></div>
+        <div class="field" data-c="saques"><label for="simSaques">Quantos saques quer antecipar</label><input id="simSaques" type="number" min="1" max="10" inputmode="numeric" placeholder="Ex.: 1" value="${esc(f.saques)}"></div>
+        <div class="field" data-c="analf"><label for="simAnalf">Cliente analfabeto?</label><select id="simAnalf">${opt('', 'Não', f.analf)}${opt('1', 'Sim', f.analf)}</select></div>
         <div class="field" style="justify-content:flex-end"><button class="btn btn-primary" type="submit">${svg('search', 15)} Simular bancos elegíveis</button></div>
       </form>
     </section>
     <div id="simRes"></div>
     ${S.isOwner ? `<section class="panel" style="margin-top:22px"><div class="panel-head"><h2>Regras extras do simulador · só você vê</h2></div>
-      <p class="small muted" style="margin:0 0 10px">Os quadros de portabilidade não trazem idade nem espécie. Preencha aqui o que souber de cada banco; o simulador passa a usar na hora. Campos vazios não bloqueiam.</p>
+      <p class="small muted" style="margin:0 0 10px">Os quadros não trazem todas as regras (idade e espécie, por exemplo). Preencha aqui o que souber de cada banco; o simulador passa a usar na hora. Campos vazios não bloqueiam.</p>
       <div id="simRegras"></div></section>` : ''}
-    <p class="small muted" style="text-align:center;margin-top:18px">Baseado nos quadros de portabilidade da base (atualizados em 10 e 12/11/2026) e nos comunicados. Sujeito a mudanças: confirme no roteiro do banco.</p>`;
-  const ler = () => ({ conv: $('#simConv').value, produto: $('#simProd').value, origem: $('#simOrig').value, pagas: $('#simPagas').value, saldo: $('#simSaldo').value, idade: $('#simIdade').value, especie: $('#simEsp').value });
-  const rodar = () => {
-    const v = S.simForm = ler();
-    if (!v.origem) { $('#simRes').innerHTML = '<div class="note note-info" style="margin-top:14px">Escolha o banco de origem para simular.</div>'; return; }
-    const num = x => x === '' ? null : Number(x);
-    renderSim(simular({ conv: v.conv, produto: v.produto, origem: v.origem, pagas: num(v.pagas), saldo: num(v.saldo), idade: num(v.idade), especie: v.especie }), v);
+    <p class="small muted" style="text-align:center;margin-top:18px">Baseado nos quadros, roteiros e comunicados da base. Sujeito a mudanças: confirme no roteiro do banco.</p>`;
+  const ajustar = () => {
+    const conv = $('#simConv').value;
+    const prods = simProdutos(conv), pAtual = $('#simProd').value || f.produto;
+    $('#simProd').innerHTML = prods.map(([v, t]) => opt(v, t, prods.some(p => p[0] === pAtual) ? pAtual : prods[0][0])).join('');
+    const esp = simEspecies(conv), eAtual = $('#simEsp').value || f.especie;
+    $('#simEsp').innerHTML = esp.map(([v, t]) => opt(v, t, esp.some(e => e[0] === eAtual) ? eAtual : esp[0][0])).join('');
+    $('#simEspLbl').textContent = norm(conv) === 'siape' ? 'Vínculo do servidor' : 'Espécie do benefício';
+    const c = simCampos(conv, $('#simProd').value);
+    for (const el of $$('[data-c]', $('#simForm'))) el.hidden = !c[el.dataset.c];
+    $('#simRes').innerHTML = '';
   };
+  const ler = () => ({ conv: $('#simConv').value, produto: $('#simProd').value, origem: $('#simOrig').value, pagas: $('#simPagas').value, saldo: $('#simSaldo').value, idade: $('#simIdade').value, especie: $('#simEsp').value, saques: $('#simSaques').value, analf: $('#simAnalf').value });
+  const rodar = () => {
+    const v = S.simForm = ler(), c = simCampos(v.conv, v.produto);
+    const num = x => x === '' ? null : Number(x);
+    const base = { conv: v.conv, produto: v.produto, idade: num(v.idade), especie: c.especie ? v.especie : '' };
+    let r;
+    if (c.origem) {
+      if (!v.origem) { $('#simRes').innerHTML = '<div class="note note-info" style="margin-top:14px">Escolha o banco de origem para simular a portabilidade.</div>'; return; }
+      r = simular({ ...base, produto: v.produto === 'pura' ? 'pura' : 'refin', origem: v.origem, pagas: num(v.pagas), saldo: num(v.saldo), especie: ['32', '92', 'invalidez', '87', '88'].includes(v.especie) ? v.especie : 'normal' });
+    } else if (v.produto === 'fgts') r = simularFGTS({ ...base, saques: num(v.saques), analf: !!v.analf });
+    else r = simularGeral(base);
+    renderSim(r, v);
+  };
+  ajustar();
+  $('#simConv').addEventListener('change', ajustar);
+  $('#simProd').addEventListener('change', ajustar);
   $('#simForm').addEventListener('submit', e => { e.preventDefault(); rodar(); });
   $('#simLimpar').addEventListener('click', () => { S.simForm = null; vSimulador(); });
-  if (f.origem) rodar();
+  if (S.simForm) rodar();
   if (S.isOwner) renderSimRegras();
 }
 function renderSim(r, v) {
   const ini = b => esc(b.replace(/^banco\s+/i, '').replace(/[^A-Za-zÀ-ú0-9 ]/g, '').trim().slice(0, 2).toUpperCase());
-  const card = (c, tipo) => `<article class="sim-card ${tipo}"><h3><span class="sim-ini">${ini(c.banco)}</span>${esc(c.banco)}</h3>
+  const card = (c, tipo) => `<article class="sim-card ${tipo}"><h3><span class="sim-ini">${ini(c.banco)}</span>${c.link ? `<a href="${esc(c.link)}">${esc(c.banco)}</a>` : esc(c.banco)}</h3>
     ${(c.linhas || []).map(([k, val]) => `<div class="sim-l">${esc(k)}: <b>${esc(val)}</b></div>`).join('')}
     ${c.motivo ? `<div class="sim-mot">${tipo === 'susp' ? '⏸' : '✕'} ${esc(c.motivo)}</div>` : ''}
     ${(c.alertas || []).map(a => `<div class="sim-al">⚠ ${esc(a)}</div>`).join('')}</article>`;
@@ -2969,13 +3081,13 @@ function renderSim(r, v) {
   $('#simRes').innerHTML = `
     <div class="sim-stats"><div class="sim-stat"><small>Elegíveis</small><b style="color:var(--ok)">${r.ok.length}</b></div><div class="sim-stat"><small>Não elegíveis</small><b style="color:var(--bad)">${r.nao.length}</b></div><div class="sim-stat"><small>Bloqueados</small><b style="color:var(--bad)">${r.bloq.length}</b></div><div class="sim-stat"><small>Suspensos</small><b style="color:var(--muted)">${r.susp.length}</b></div></div>
     ${grupo('✓ Bancos elegíveis', 'ok', r.ok, 'ok', 'Nenhum banco da base atende esse perfil.')}
-    ${r.bloq.length ? grupo(`✕ Bloqueados: não compram ${esc(o)}`, 'nao', r.bloq, 'bloq', '') : ''}
+    ${r.bloq.length ? grupo(`✕ Bloqueados: não compram ${esc(o || '')}`, 'nao', r.bloq, 'bloq', '') : ''}
     ${r.nao.length ? grupo('✕ Não elegíveis', 'nao', r.nao, 'nao', '') : ''}
     ${r.susp.length ? grupo('⏸ Suspensos', 'susp', r.susp, 'susp', '') : ''}`;
 }
 function renderSimRegras() {
   const box = $('#simRegras'); if (!box) return;
-  const bancos = [...new Set([...quadrosPort('INSS'), ...quadrosPort('SIAPE')].map(q => q.banco))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const bancos = [...new Set([...quadrosPort('INSS'), ...quadrosPort('SIAPE')].map(q => q.banco).concat(bankStats().filter(b => b.docs).map(b => b.nome)))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const R = S.simRegras;
   box.innerHTML = `<div class="tbl sim-regras" style="border:0;margin:0"><table>
     <tr><td>Banco</td><td>Idade mín.</td><td>Idade máx.</td><td>Idade máx. port+refin</td><td>Saldo mín. (R$)</td><td>Espécies que NÃO atende</td><td>Observação</td></tr>
