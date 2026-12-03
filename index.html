@@ -1115,6 +1115,8 @@ const fazPura = q => {
 function conferirPortabilidade(question) {
   const nq = norm(question);
   if (!/\bport/.test(nq)) return null;
+  // Pergunta sobre código de retorno, erro, crítica ou digitação não é "quem porta".
+  if (/\b(codigo|cod|retorno|erro|critica|digit\w*|campo|tela|pop.?up)\b/.test(nq)) return null;
   const conv = /\bsiape\b/.test(nq) ? 'SIAPE' : 'INSS';
   const quadros = quadrosPort(conv); if (!quadros.length) return null;
   // Origem x destino: banco depois do verbo ("porta o PAN") ou depois de "do/no/da" é o de ORIGEM; antes do verbo é o DESTINO.
@@ -1128,6 +1130,12 @@ function conferirPortabilidade(question) {
     else if (!destino) destino = k;
   }
   const pura = /\bpura\b/.test(nq);
+  // "C6 faz portabilidade?": resumo direto dos quadros do banco (INSS e SIAPE).
+  if (!origem && !pura && destino) {
+    const qs = ['INSS', 'SIAPE'].map(c => [c, quadrosPort(c).find(q => (idsEm(q.banco)[0] || norm(q.banco)) === destino)]).filter(([, q]) => q);
+    if (!qs.length) return null;
+    return { resumo: true, destino, linhas: qs.map(([c, q]) => ({ q, conv: c, porta: true })) };
+  }
   if (!origem && !pura) return null;
   // Comunicados de portabilidade (documentos do tipo "Comunicado" com categoria Portabilidade): viram aviso no banco.
   // "portaSomenteOrigens": o comunicado limita de quais bancos de origem esse banco aceita portar (ex.: BRB só BB e Itaú).
@@ -1161,8 +1169,43 @@ function conferirPortabilidade(question) {
   }
   return { conv, origem, destino, pagas, pura, linhas };
 }
+/* Códigos de retorno ("código HW", "erro IB no paraná"): procura a linha "Código XX:" nos materiais e responde direto. */
+function conferirCodigo(question, banco) {
+  const nq = norm(question);
+  const m = nq.match(/\b(?:codigo|cod|retorno|erro|critica)\s*(?:de\s+retorno\s*)?(?:do\s+inss\s*)?([a-z0-9]{2,3})\b/);
+  if (!m || ['do', 'da', 'de', 'no', 'na', 'em', 'que', 'pra', 'para', 'inss', 'dos'].includes(m[1])) return null;
+  const cod = m[1].toUpperCase();
+  const re = new RegExp('^\\s*c[óo]digo\\s+' + cod + '\\b', 'i');
+  const achados = [];
+  for (const it of S.index?.items || []) {
+    if (it.kind !== 'T' || (banco && it.banco !== banco)) continue;
+    const linhas = String(it.texto).split('\n');
+    const i = linhas.findIndex(l => re.test(l)); if (i < 0) continue;
+    const trecho = [linhas[i].trim()];
+    for (let j = i + 1; j < linhas.length && !/^\s*c[óo]digo\s+\w/i.test(linhas[j]) && linhas[j].trim(); j++) trecho.push(linhas[j].trim());
+    if (achados.some(a => a.it.banco === it.banco)) continue;
+    achados.push({ it, texto: trecho.join(' · ').replace(/\s+/g, ' ').slice(0, 400) });
+  }
+  return achados.length ? { cod, achados } : null;
+}
+function respostaCodigo(cc, add) {
+  const sid = it => (add(it) || [...S._srcMapAtual.values()].find(x => x.key === it.key))?.sid || '';
+  if (cc.achados.length === 1) { const a = cc.achados[0]; return `RESPOSTA: No ${a.it.banco}, o código ${cc.cod} quer dizer — ${a.texto.replace(/^c[óo]digo\s+\w+:\s*/i, '')} [${sid(a.it)}]`; }
+  return [`RESPOSTA: O código ${cc.cod} aparece no material de ${cc.achados.length} bancos:`, ...cc.achados.map(a => `BANCO: ${a.it.banco} | ${a.texto.replace(/^c[óo]digo\s+\w+:\s*/i, '')} [${sid(a.it)}]`)].join('\n');
+}
 function respostaPortabilidade(cp, add) {
   const sidDe = q => { const it = q.itens[0]; const s = add(it) || [...S._srcMapAtual.values()].find(x => x.key === it.key); return s?.sid || ''; };
+  if (cp.resumo) {
+    const b = cp.linhas[0].q.banco, convs = cp.linhas.map(l => l.conv).join(' e ');
+    const fp = fazPura(cp.linhas[0].q);
+    const out = [`RESPOSTA: Sim, o ${b} faz portabilidade (${convs})${fp === true ? ', inclusive port pura' : fp === false ? ', só com refin (não faz port pura)' : ''}. [${sidDe(cp.linhas[0].q)}]`];
+    for (const l of cp.linhas) {
+      const imp = String(l.q.impedidos || '').replace(/\s+/g, ' ').trim();
+      if (imp) out.push(`REGRA: ${l.conv}: não porta contratos de ${imp.replace(/\.$/, '')}. [${sidDe(l.q)}]`);
+    }
+    out.push(`SUGESTAO: Quer saber se ele porta um contrato específico? Pergunte, por exemplo: "${b} porta PAN com 20 pagas?"`);
+    return out.join('\n');
+  }
   const sim = cp.linhas.filter(l => l.porta), nao = cp.linhas.filter(l => !l.porta);
   const o = cp.origem ? NOME_ORIGEM[cp.origem] : '';
   const quem = cp.origem ? `Contrato do ${o}${cp.pagas !== null ? ` com ${cp.pagas} pagas` : ''} (${cp.conv})` : `Portabilidade pura (${cp.conv})`;
@@ -1181,6 +1224,24 @@ function respostaPortabilidade(cp, add) {
   out.push(`RESPOSTA: ${quem}: ${verbo}: ${sim.map(l => l.q.banco).join(', ')}.`);
   for (const l of sim) out.push(`BANCO: ${l.q.banco} | ${l.texto} [${sidDe(l.q)}]`);
   return out.join('\n');
+}
+// Trecho longo (ex.: tabela de códigos): em vez de cortar no começo, manda o início + as linhas que batem com a pergunta.
+function recorteRelevante(texto, q, max) {
+  texto = String(texto || '');
+  if (texto.length <= max) return texto;
+  const linhas = texto.split('\n');
+  const termos = queryTerms(q).terms;
+  const nota = linha => { const lt = toks(linha); let sc = 0; for (const x of termos) if (lt.some(v => v === x.t || (x.t.length >= 4 && v.startsWith(x.t)))) sc += x.w; return sc; };
+  const marcadas = new Set([0, 1]);
+  linhas.map((l, i) => [i, nota(l)]).filter(([, sc]) => sc > 0).sort((a, b) => b[1] - a[1]).slice(0, 12)
+    .forEach(([i]) => { marcadas.add(i); if (i > 0) marcadas.add(i - 1); if (i < linhas.length - 1) marcadas.add(i + 1); });
+  let out = '', ult = -1;
+  for (const i of [...marcadas].sort((a, b) => a - b)) {
+    const pedaco = (ult >= 0 && i > ult + 1 ? '[…]\n' : '') + linhas[i] + '\n';
+    if (out.length + pedaco.length > max) break;
+    out += pedaco; ult = i;
+  }
+  return out.trim() || texto.slice(0, max);
 }
 async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, images = [], fileText = '', history = [], signal, onHits, onPartial, onStep }) {
   const imgs = images && images.length ? images : (image ? [image] : []);
@@ -1235,7 +1296,7 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
   const add = it => {
     if ([...srcMap.values()].some(s => s.key === it.key)) return null;
     const sid = it.kind === 'C' ? 'C' + (++cn) : 'T' + (++tn);
-    const s = sourceFromItem(it, sid); s.key = it.key; s.texto = s.texto.slice(0, maxLen); srcMap.set(sid, s); return s;
+    const s = sourceFromItem(it, sid); s.key = it.key; s.texto = recorteRelevante(it.texto, rq, maxLen); srcMap.set(sid, s); return s;
   };
   hitsT.forEach(h => add(h.it)); hitsC.forEach(h => add(h.it)); hitsS.forEach(h => add(h.it));
   const key = imgs.length || fileText ? null : [kind, S.mode, norm(question), filterBank, semMaterial, ctx.convenio, ctx.operacao, norm(prevQ), dataVer()].join('|');
@@ -1243,6 +1304,13 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
   const numbered = (a) => a.fontes.map((sid, i) => ({ ...srcMap.get(sid), n: i + 1 }));
   // Portabilidade com banco de origem (ou "port pura"): resposta direta pela conferência dos quadros, sem depender da IA.
   if (kind === 'chat' && !imgs.length && !fileText) {
+    const cc = conferirCodigo(question, filterBank);
+    if (cc) {
+      S._srcMapAtual = srcMap;
+      const answer = buildAnswer(respostaCodigo(cc, add), srcMap, true, question);
+      if (answer.status === 'interpretacao') answer.status = 'confirmada';
+      return { answer, fontes: numbered(answer), imgText: '' };
+    }
     const cp = conferirPortabilidade(question);
     if (cp && cp.linhas.length) {
       S._srcMapAtual = srcMap;
@@ -2832,6 +2900,7 @@ function simular(f) {
     if (f.saldo !== null && sm && f.saldo < sm.valor) motivos.push(`Saldo mínimo: ${reais(sm.valor)}`);
     if (f.idade !== null && r.idadeMin && f.idade < +r.idadeMin) motivos.push(`Idade mínima: ${r.idadeMin} anos`);
     if (f.idade !== null && r.idadeMax && f.idade > +r.idadeMax) motivos.push(`Idade máxima: ${r.idadeMax} anos`);
+    else if (f.idade !== null && f.produto === 'refin' && r.idadeMaxRefin && f.idade > +r.idadeMaxRefin) motivos.push(`Port + refin só até ${r.idadeMaxRefin} anos (port pura até ${r.idadeMax || '—'})`);
     if (f.especie && f.especie !== 'normal' && (r.especies || []).includes(f.especie)) motivos.push(`Não atende ${SIM_ESPECIES.find(e => e[0] === f.especie)?.[1] || f.especie}`);
     card.linhas.push(['Parcelas mín.', ex.pagas !== null ? `${ex.pagas}${f.origem ? ` (origem: ${NOME_ORIGEM[f.origem]})` : ''}${ex.geral ? ' · regra geral' : ''}` : (ex.obs || 'conforme regra do banco')]);
     if (sm) card.linhas.push(['Saldo mín.', reais(sm.valor) + (/taxa/i.test(sm.frase) ? ' (varia com a taxa)' : '')]);
@@ -2909,10 +2978,11 @@ function renderSimRegras() {
   const bancos = [...new Set([...quadrosPort('INSS'), ...quadrosPort('SIAPE')].map(q => q.banco))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const R = S.simRegras;
   box.innerHTML = `<div class="tbl sim-regras" style="border:0;margin:0"><table>
-    <tr><td>Banco</td><td>Idade mín.</td><td>Idade máx.</td><td>Saldo mín. (R$)</td><td>Espécies que NÃO atende</td><td>Observação</td></tr>
+    <tr><td>Banco</td><td>Idade mín.</td><td>Idade máx.</td><td>Idade máx. port+refin</td><td>Saldo mín. (R$)</td><td>Espécies que NÃO atende</td><td>Observação</td></tr>
     ${bancos.map(b => { const r = R[b] || {}; return `<tr data-b="${esc(b)}"><td><b>${esc(b)}</b></td>
       <td><input type="number" data-k="idadeMin" value="${esc(r.idadeMin || '')}" style="max-width:70px"></td>
       <td><input type="number" data-k="idadeMax" value="${esc(r.idadeMax || '')}" style="max-width:70px"></td>
+      <td><input type="number" data-k="idadeMaxRefin" value="${esc(r.idadeMaxRefin || '')}" style="max-width:70px"></td>
       <td><input type="number" data-k="saldoMin" value="${esc(r.saldoMin || '')}" placeholder="do quadro" style="max-width:110px"></td>
       <td><div class="esp">${SIM_ESPECIES.filter(e => e[0] !== 'normal').map(([v, t]) => `<label><input type="checkbox" data-esp="${v}" ${(r.especies || []).includes(v) ? 'checked' : ''} style="width:auto"> ${esc(t.replace(/ \(.*/, ''))}</label>`).join('')}</div></td>
       <td><input data-k="obs" value="${esc(r.obs || '')}" maxlength="140"></td></tr>`; }).join('')}
