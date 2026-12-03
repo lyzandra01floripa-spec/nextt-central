@@ -1311,6 +1311,24 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
   const numbered = (a) => a.fontes.map((sid, i) => ({ ...srcMap.get(sid), n: i + 1 }));
   // Portabilidade com banco de origem (ou "port pura"): resposta direta pela conferência dos quadros, sem depender da IA.
   if (kind === 'chat' && !imgs.length && !fileText) {
+    const pr = pedidoRoteiro(question);
+    if (pr?.semBanco) {
+      const comRoteiro = bankStats().filter(b => docsDoRoteiro(b.nome, '').length).map(b => b.nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const answer = buildAnswer(`RESPOSTA: De qual banco você quer o roteiro em PDF? Bancos com roteiro na base: ${comRoteiro.join(', ')}.`, srcMap, true, question);
+      answer.status = 'esclarecer';
+      answer.sugestoes = comRoteiro.slice(0, 2).map(b => `Me manda o roteiro do ${b} em PDF`);
+      return { answer, fontes: [], imgText: '' };
+    }
+    if (pr) {
+      const titulo = `Roteiro ${pr.banco}${pr.conv ? ' – ' + pr.conv : ''}`;
+      const answer = buildAnswer(pr.ids.length
+        ? `RESPOSTA: Aqui está o roteiro do ${pr.banco}${pr.conv ? ' (' + pr.conv + ')' : ''} em PDF, com ${pr.ids.length} documento${pr.ids.length > 1 ? 's' : ''} da base. Clique em "Baixar PDF".`
+        : `RESPOSTA: Ainda não há roteiro do ${pr.banco}${pr.conv ? ' para ' + pr.conv : ''} na base para gerar o PDF.`, srcMap, true, question);
+      answer.status = pr.ids.length ? 'confirmada' : 'nao_localizada';
+      answer.banco = pr.banco; answer.convenio = pr.conv || '';
+      if (pr.ids.length) answer.pdf = { ids: pr.ids, titulo, docs: pr.ids.map(id => S.docs.get(id)?.titulo).filter(Boolean) };
+      return { answer, fontes: [], imgText: '' };
+    }
     const cc = conferirCodigo(question, filterBank);
     if (cc) {
       S._srcMapAtual = srcMap;
@@ -1423,6 +1441,7 @@ function renderAnswer(m, msgIndex, ctx = 'chat') {
     ${(a.campos || []).length ? `<div class="by-field">${a.campos.map(c => `<div class="field-box"><div class="field-box-h">${esc(c.campo)}</div><div>${esc(c.texto)}${tag(c)}${pills(c.fontes)}</div></div>`).join('')}</div>` : ''}
     ${(a.porBanco || []).length ? `<div class="by-bank">${a.porBanco.map(b => `<div class="bank-box"><div class="bank-box-h">${esc(b.banco)}</div><div>${esc(b.texto)}${tag(b)}${pills(b.fontes)}</div></div>`).join('')}</div>` : ''}
     ${a.esclarecer && a.status !== 'nao_localizada' ? `<div class="clarify"><strong>Preciso saber:</strong> ${esc(a.esclarecer)}</div>` : ''}
+    ${a.pdf ? `<div class="ans-sec"><div class="ans-lbl">Documentos no PDF</div><ul>${a.pdf.docs.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div style="margin-top:8px"><button class="btn btn-primary" type="button" data-act="baixarPdf" data-ids="${esc(a.pdf.ids.join(','))}" data-t="${esc(a.pdf.titulo)}">${svg('book', 16)} Baixar PDF</button></div></div>` : ''}
     ${divs}${blocks}${sug}${actions}
   </div>`;
 }
@@ -2347,9 +2366,9 @@ function vBanco(sl) {
   for (const [, d] of docs) if (d.status !== 'substituido') for (const t of d.trechos || []) for (const c of t.categorias || []) cats.set(c, (cats.get(c) || 0) + 1);
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow"><a href="#bancos" style="text-decoration:none">Bancos</a></div><h1>${esc(b.nome)}</h1><p>${b.docs} documentos · ${b.trats} tratativas</p></div>
-      <div class="row"><button class="btn btn-primary" type="button" data-act="askBank" data-b="${esc(b.nome)}">${svg('chat', 16)} Perguntar sobre o ${esc(b.nome)}</button><a class="btn" href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">${svg('plus', 16)} Adicionar material</a></div></div>
+      <div class="row"><button class="btn btn-primary" type="button" data-act="askBank" data-b="${esc(b.nome)}">${svg('chat', 16)} Perguntar sobre o ${esc(b.nome)}</button>${docsDoRoteiro(b.nome, '').length ? `<button class="btn" type="button" data-act="baixarPdf" data-ids="${esc(docsDoRoteiro(b.nome, '').join(','))}" data-t="${esc('Roteiro ' + b.nome)}">${svg('book', 16)} Baixar roteiro em PDF</button>` : ''}<a class="btn" href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">${svg('plus', 16)} Adicionar material</a></div></div>
     <div class="grid2" style="align-items:start">
-      <div class="stack">${convs.map(cv => `<section class="panel"><div class="panel-head"><h2>${esc(cv)}</h2></div><div class="list">${docs.filter(([, d]) => (d.convenio || 'Geral') === cv).map(([id, d]) => `<a class="li" href="#documento-${esc(id)}"><div class="li-main"><div class="li-title">${esc(d.titulo)}</div><div class="li-sub">${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}</div></a>`).join('')}</div></section>`).join('') || `<div class="empty">Nenhum roteiro do ${esc(b.nome)} na base ainda. <a href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">Adicionar material</a>.</div>`}</div>
+      <div class="stack">${convs.map(cv => `<section class="panel"><div class="panel-head"><h2>${esc(cv)}</h2>${(() => { const ids = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.status !== 'substituido' && d.status !== 'arquivado' && d.tipo !== 'Matriz').map(([id]) => id); return ids.length ? `<button class="btn btn-sm btn-ghost" type="button" data-act="baixarPdf" data-ids="${esc(ids.join(','))}" data-t="${esc('Roteiro ' + b.nome + (cv !== 'Geral' ? ' – ' + cv : ''))}">${svg('book', 14)} PDF</button>` : ''; })()}</div><div class="list">${docs.filter(([, d]) => (d.convenio || 'Geral') === cv).map(([id, d]) => `<a class="li" href="#documento-${esc(id)}"><div class="li-main"><div class="li-title">${esc(d.titulo)}</div><div class="li-sub">${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}</div></a>`).join('')}</div></section>`).join('') || `<div class="empty">Nenhum roteiro do ${esc(b.nome)} na base ainda. <a href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">Adicionar material</a>.</div>`}</div>
       <div class="stack">
         <section class="panel"><div class="panel-head"><h2>Assuntos</h2></div><div class="cats">${[...cats.entries()].sort((a, c) => c[1] - a[1]).map(([c, n]) => `<a class="chip chip-btn" href="#categoria-${slug(c)}" data-act="catBank" data-b="${esc(b.nome)}">${esc(c)} · ${n}</a>`).join('') || '<span class="muted small">Sem assuntos ainda.</span>'}</div></section>
         <section class="panel"><div class="panel-head"><h2>Tratativas</h2><a href="#tratativas" data-act="newTratBank" data-b="${esc(b.nome)}">Registrar</a></div>${trats.length ? `<div class="list">${trats.map(([id, t]) => tratRowLink(id, t)).join('')}</div>` : '<div class="empty">Nenhuma tratativa deste banco.</div>'}</section>
@@ -3205,6 +3224,88 @@ function vMatriz(id) {
     if (await write(() => S.db.doc('docs/' + id).set(nd), 'Matriz salva')) { S.mxEdit = null; S.docs.set(id, nd); vMatriz(id); }
   });
 }
+/* =========================================================
+   Roteiro em PDF: gera, no navegador, um PDF com os documentos do banco que estão na base
+   (os arquivos originais não ficam guardados no site; o PDF traz o conteúdo cadastrado).
+   ========================================================= */
+let jsPdfCarregando = null;
+function carregarJsPdf() {
+  if (window.jspdf?.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if (!jsPdfCarregando) jsPdfCarregando = new Promise((ok, erro) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    sc.onload = () => window.jspdf?.jsPDF ? ok(window.jspdf.jsPDF) : erro(new Error('jsPDF'));
+    sc.onerror = () => { jsPdfCarregando = null; erro(new Error('Não foi possível carregar o gerador de PDF.')); };
+    document.head.appendChild(sc);
+  });
+  return jsPdfCarregando;
+}
+// A fonte padrão do PDF só tem os caracteres do português "comum": troca símbolos que ela não desenha.
+const TROCA_PDF = { '≥': '>=', '≤': '<=', '→': '->', '←': '<-', '✓': 'Sim', '✗': 'Não', '✕': 'X', '⚠': '(!)', '⏸': '', '×': 'x', '≠': '<>', '−': '-', '‑': '-', '“': '"', '”': '"', '‘': "'", '’': "'" };
+const textoPdf = t => String(t ?? '').replace(/[≥≤→←✓✗✕⚠⏸×≠−‑“”‘’]/g, c => TROCA_PDF[c]).replace(/[^\n\t\x20-\x7E -ÿ—–•·…€]/g, '');
+function docsDoRoteiro(banco, conv) {
+  return [...S.docs].filter(([, d]) => d.banco === banco && d.status !== 'substituido' && d.status !== 'arquivado' && d.tipo !== 'Matriz'
+    && (!conv || norm(d.convenio || '').includes(norm(conv)) || norm(d.titulo || '').includes(norm(conv))))
+    .sort((a, b) => String(a[1].convenio || '').localeCompare(String(b[1].convenio || ''), 'pt-BR') || String(a[1].titulo).localeCompare(String(b[1].titulo), 'pt-BR'))
+    .map(([id]) => id);
+}
+async function gerarPdfRoteiro(ids, titulo) {
+  const docs = ids.map(id => [id, S.docs.get(id)]).filter(([, d]) => d);
+  if (!docs.length) { toast('Nenhum documento encontrado para gerar o PDF.'); return; }
+  toast('Gerando o PDF…');
+  let JsPDF;
+  try { JsPDF = await carregarJsPdf(); } catch (e) { toast(e.message || 'Não foi possível gerar o PDF.'); return; }
+  const pdf = new JsPDF({ unit: 'mm', format: 'a4' });
+  const L = 15, R = 195, W = R - L, TOPO = 18, BASE = 282;
+  let y = TOPO;
+  const novaPag = () => { pdf.addPage(); y = TOPO; };
+  const escreve = (t, { tam = 10, neg = false, cor = [16, 27, 54], antes = 0, depois = 1.5, rec = 0 } = {}) => {
+    pdf.setFont('helvetica', neg ? 'bold' : 'normal'); pdf.setFontSize(tam); pdf.setTextColor(...cor);
+    const alt = tam * 0.42;
+    y += antes;
+    for (const linha of pdf.splitTextToSize(textoPdf(t), W - rec)) {
+      if (y + alt > BASE) novaPag();
+      pdf.text(linha, L + rec, y); y += alt;
+    }
+    y += depois;
+  };
+  const hoje = new Date().toLocaleDateString('pt-BR');
+  escreve('CENTRAL OPERACIONAL NEXTT', { tam: 9, neg: true, cor: [46, 155, 87], depois: 2 });
+  escreve(titulo, { tam: 18, neg: true, depois: 2 });
+  escreve(`${docs.length} documento${docs.length > 1 ? 's' : ''} da base · gerado em ${hoje}`, { tam: 10, cor: [86, 97, 122], depois: 3 });
+  escreve('Conteúdo conforme cadastrado na base do site (resumo organizado dos roteiros enviados). Em caso de dúvida, confirme no roteiro oficial do banco.', { tam: 8.5, cor: [86, 97, 122], depois: 5 });
+  docs.forEach(([, d], i) => {
+    if (i > 0 && y > TOPO + 40) novaPag();
+    pdf.setDrawColor(23, 48, 106); pdf.setLineWidth(0.6); if (y + 12 > BASE) novaPag(); pdf.line(L, y, R, y); y += 6;
+    escreve(d.titulo, { tam: 14, neg: true, depois: 1.5 });
+    escreve([d.convenio && `Convênio: ${d.convenio}`, d.tipo, d.atualizadoEm && `Atualizado em ${fmtDate(d.atualizadoEm) || d.atualizadoEm}`].filter(Boolean).join(' · '), { tam: 9, cor: [86, 97, 122], depois: 4 });
+    for (const t of d.trechos || []) {
+      if (y + 14 > BASE) novaPag();
+      escreve(t.secao, { tam: 11, neg: true, cor: [23, 48, 106], depois: 1.2 });
+      escreve(t.texto, { tam: 9.5, depois: 4 });
+    }
+  });
+  const total = pdf.getNumberOfPages();
+  for (let n = 1; n <= total; n++) {
+    pdf.setPage(n); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.setTextColor(120, 128, 145);
+    pdf.text(textoPdf(`${titulo} · Central Operacional NEXTT · uso interno`), L, 290);
+    pdf.text(`Página ${n} de ${total}`, R, 290, { align: 'right' });
+  }
+  pdf.save(`${slug(titulo) || 'roteiro'}-${hoje.replace(/\//g, '-')}.pdf`);
+}
+// "me manda o roteiro do C6 em pdf", "quero o roteiro da happy clt", "pdf do manual do paraná"
+function pedidoRoteiro(question) {
+  const nq = norm(question);
+  if (!/\b(roteiro|roteiros|manual|material|regras)\b/.test(nq) && !/\bpdf\b/.test(nq)) return null;
+  if (!/\b(pdf|manda|mande|mandar|envia|envie|enviar|baixar|baixa|baixe|quero|preciso|passa|passe|me da|gera|gerar|imprimir)\b/.test(nq)) return null;
+  const banco = detectBancos(question)[0];
+  if (!banco) return /\b(roteiro|roteiros|manual)\b/.test(nq) ? { semBanco: true, ids: [] } : null;
+  const convNomes = { clt: 'Consignado CLT', fgts: 'FGTS', siape: 'SIAPE', inss: 'INSS', prefeitura: 'Consignado Público', 'credito pessoal': 'Crédito Pessoal' };
+  const conv = (detectConvenios(question)[0]) || Object.entries(convNomes).find(([k]) => new RegExp('\\b' + k + '\\b').test(nq))?.[1] || '';
+  let ids = docsDoRoteiro(banco, conv);
+  if (!ids.length && conv) ids = docsDoRoteiro(banco, '');
+  return ids.length ? { banco, conv: ids.length && conv && docsDoRoteiro(banco, conv).length ? conv : '', ids } : { banco, conv, ids: [] };
+}
 function vRecados() {
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Equipe NEXTT</div><h1>Recados operacionais</h1>
@@ -3351,6 +3452,7 @@ const ACT = {
   },
   logout: async () => { try { await fetch('/api/logout', { method: 'POST' }); } catch {} location.href = 'login.html'; },
   eqCopy: () => copiarTexto($('#eqTxt')?.value || '', 'Mensagem copiada'),
+  baixarPdf: el => gerarPdfRoteiro(String(el.dataset.ids || '').split(',').filter(Boolean), el.dataset.t || 'Roteiro'),
   eqReset: el => eqAcao({ op: 'reset', id: el.dataset.id }, el.dataset.nome, el.dataset.login),
   eqAtivo: el => eqAcao({ op: 'ativo', id: el.dataset.id, ativo: el.dataset.v === '1' }),
   recAnexo: el => abrirAnexo(el),
