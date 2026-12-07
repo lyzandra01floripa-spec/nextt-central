@@ -1562,7 +1562,7 @@ function renderAnswer(m, msgIndex, ctx = 'chat') {
       <button class="btn btn-sm btn-ghost" type="button" data-act="copyAnswer" data-m="${msgIndex}">${svg('copy', 15)} Copiar</button>
       ${fontes.length ? `<button class="btn btn-sm btn-ghost" type="button" data-act="goSrc" data-n="1" data-m="${msgIndex}">${svg('book', 15)} Ver fonte</button>` : ''}
       <button class="btn btn-sm btn-ghost" type="button" data-act="favAnswer" data-m="${msgIndex}">${svg('star', 15)} ${isFav ? 'Favoritada' : 'Favoritar'}</button>
-      <button class="btn btn-sm btn-ghost" type="button" data-act="answerToTrat" data-m="${msgIndex}">${svg('case', 15)} Virar tratativa</button>
+
     </div>` : '';
   return `<div class="ans ${partial ? 'is-partial' : ''}">
     ${partial && !ctxChips ? '' : `<div class="ans-top">${partial ? '' : `<span class="badge st-${a.status}">${esc(STATUS_LABEL[a.status] || '')}</span>`}${ctxChips}${m.cached ? '<span class="chip">já consultado</span>' : ''}</div>`}
@@ -1637,7 +1637,7 @@ function bindLiveSuggest(input, box, ctxFn = () => ({})) {
    ========================================================= */
 const NAV = [
   ['inicio', 'Início', 'home'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['biblioteca', 'Biblioteca de roteiros', 'book'], ['bancos', 'Bancos', 'bank'],
-  ['categorias', 'Categorias', 'tag'], ['tratativas', 'Tratativas e Dúvidas', 'case'], ['historico', 'Histórico', 'clock'], ['favoritos', 'Favoritos', 'star'],
+  ['categorias', 'Categorias', 'tag'], ['historico', 'Histórico', 'clock'], ['favoritos', 'Favoritos', 'star'],
 ];
 function tileList() {
   const nT = S.index ? S.index.items.filter(i => i.kind === 'T').length : 0;
@@ -1654,7 +1654,6 @@ function tileList() {
     { id: 'recados', ic: 'bell', t: 'Recados operacionais', n: recadosResumo() },
     { id: 'bancos', ic: 'bank', t: 'Bancos', n: `${nB} com material` },
     { id: 'categorias', ic: 'tag', t: 'Categorias', n: `${(S.catalog.categorias || []).length} assuntos` },
-    { id: 'tratativas', ic: 'case', t: 'Tratativas e Dúvidas', n: `${S.trats.size} registradas` },
     { id: 'historico', ic: 'clock', t: 'Histórico', n: S.uid ? `${S.convs.length} conversas` : 'Faça login' },
     { id: 'favoritos', ic: 'star', t: 'Favoritos', n: S.uid ? `${S.favs.length} salvos` : 'Faça login' },
     ...(S.isOwner ? [{ id: 'catalogo', ic: 'gear', t: 'Catálogo', n: `${(S.catalog.bancos || []).length} bancos` }] : []),
@@ -1984,7 +1983,6 @@ LIVE.homeTiles = el => {
     ['#adicionar', 'plus', 'Adicionar conteúdo', 'Envie PDF, print ou texto para a base', 'Novo material'],
     ['#bancos', 'bank', 'Bancos', 'A área de cada banco, sem misturar regras', `${nB} com material`],
     ['#categorias', 'tag', 'Categorias', 'Margem, averbação, anuência, portabilidade e outros', `${(S.catalog.categorias || []).length} assuntos`],
-    ['#tratativas', 'case', 'Tratativas e Dúvidas', 'Analise situações reais e salve a solução', `${S.trats.size} registradas`],
     ['#historico', 'clock', 'Histórico', 'Retome conversas e pesquise perguntas antigas', S.uid ? `${S.convs.length} conversas` : 'Faça login para usar'],
     ['#favoritos', 'star', 'Favoritos', 'Respostas, regras e tratativas salvas', S.uid ? `${S.favs.length} salvos` : 'Faça login para usar'],
     ['#catalogo', 'gear', 'Catálogo', 'Cadastre bancos, convênios e operações', `${(S.catalog.bancos || []).length} bancos cadastrados`],
