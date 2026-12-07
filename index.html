@@ -1328,6 +1328,11 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
         originais: pr.ids.map(id => S.docs.get(id)).filter(d => d?.arquivoOriginal?.caminho).map(d => ({ titulo: d.titulo, caminho: d.arquivoOriginal.caminho, nome: d.arquivoOriginal.nome })) };
       return { answer, fontes: [], imgText: '' };
     }
+    if (pr && !pr.semBanco && bib?.especifico && !bib.total && !(pr.conv && pr.ids.length)) {
+      const answer = buildAnswer(`RESPOSTA: Não há roteiro atual do ${pr.banco} para "${bib.termos.join(' ')}" na biblioteca de roteiros (lá ficam só os arquivos de 2026). Confira o nome do convênio ou abra a biblioteca do ${pr.banco}.`, srcMap, true, question);
+      answer.status = 'nao_localizada'; answer.banco = pr.banco;
+      return { answer, fontes: [], imgText: '' };
+    }
     if (pr?.semBanco) {
       const comRoteiro = bankStats().filter(b => docsDoRoteiro(b.nome, '').length).map(b => b.nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
       const answer = buildAnswer(bib?.especifico
