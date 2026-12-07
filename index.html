@@ -1314,9 +1314,22 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
   // Portabilidade com banco de origem (ou "port pura"): resposta direta pela conferência dos quadros, sem depender da IA.
   if (kind === 'chat' && !imgs.length && !fileText) {
     const pr = pedidoRoteiro(question);
+    const bib = pr ? await bibParaPergunta(question, pr.semBanco ? '' : pr.banco) : null;
+    if (pr && bib?.especifico && bib.total && (pr.semBanco || !pr.ids.length || bib.termos.length)) {
+      const alvo = bib.termos.join(' ');
+      const answer = buildAnswer(`RESPOSTA: Encontrei ${bib.total} roteiro${bib.total > 1 ? 's' : ''}${bib.banco ? ' do ' + bib.banco : ''} para "${alvo}" na biblioteca de roteiros. Clique em "Abrir PDF" para ver ou baixar.`, srcMap, true, question);
+      answer.status = 'confirmada';
+      if (bib.banco) answer.banco = bib.banco;
+      answer.biblio = bib;
+      if (!pr.semBanco && pr.ids.length) answer.pdf = { ids: pr.ids, titulo: `Roteiro ${pr.banco}`, docs: pr.ids.map(id => S.docs.get(id)?.titulo).filter(Boolean),
+        originais: pr.ids.map(id => S.docs.get(id)).filter(d => d?.arquivoOriginal?.caminho).map(d => ({ titulo: d.titulo, caminho: d.arquivoOriginal.caminho, nome: d.arquivoOriginal.nome })) };
+      return { answer, fontes: [], imgText: '' };
+    }
     if (pr?.semBanco) {
       const comRoteiro = bankStats().filter(b => docsDoRoteiro(b.nome, '').length).map(b => b.nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-      const answer = buildAnswer(`RESPOSTA: De qual banco você quer o roteiro em PDF? Bancos com roteiro na base: ${comRoteiro.join(', ')}.`, srcMap, true, question);
+      const answer = buildAnswer(bib?.especifico
+        ? `RESPOSTA: Não encontrei roteiro para "${bib.termos.join(' ')}" na base nem na biblioteca de roteiros. Confira o nome (ex.: só o nome da cidade) ou diga o banco.`
+        : `RESPOSTA: De qual banco você quer o roteiro em PDF? Bancos com roteiro na base: ${comRoteiro.join(', ')}. Também dá para procurar na Biblioteca de roteiros pelo nome do convênio.`, srcMap, true, question);
       answer.status = 'esclarecer';
       answer.sugestoes = comRoteiro.slice(0, 2).map(b => `Me manda o roteiro do ${b} em PDF`);
       return { answer, fontes: [], imgText: '' };
@@ -1331,6 +1344,11 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
       if (pr.ids.length) answer.pdf = { ids: pr.ids, titulo, docs: pr.ids.map(id => S.docs.get(id)?.titulo).filter(Boolean),
         originais: pr.ids.map(id => S.docs.get(id)).filter(d => d?.arquivoOriginal?.caminho).map(d => ({ titulo: d.titulo, caminho: d.arquivoOriginal.caminho, nome: d.arquivoOriginal.nome })) };
       if (answer.pdf?.originais.length) answer.resposta = `Aqui está o roteiro original do ${pr.banco}${pr.conv ? ' (' + pr.conv + ')' : ''} em PDF, do jeito que foi enviado. Clique para baixar.`;
+      if (bib?.total) {
+        answer.biblio = bib;
+        if (pr.ids.length && !answer.pdf?.originais?.length && bib.total <= 8) answer.resposta = `Aqui está o roteiro do ${pr.banco}: o PDF original está na biblioteca de roteiros, logo abaixo. Também dá para baixar o resumo da base em PDF.`;
+        if (!pr.ids.length) { answer.status = 'confirmada'; answer.resposta = `O ${pr.banco} tem ${bib.total} roteiro${bib.total > 1 ? 's' : ''} na biblioteca de roteiros. Diga o convênio (ex.: INSS, SIAPE, nome da prefeitura ou governo) ou abra a biblioteca para ver todos.`; }
+      }
       return { answer, fontes: [], imgText: '' };
     }
     const cc = conferirCodigo(question, filterBank);
@@ -1445,8 +1463,9 @@ function renderAnswer(m, msgIndex, ctx = 'chat') {
     ${(a.campos || []).length ? `<div class="by-field">${a.campos.map(c => `<div class="field-box"><div class="field-box-h">${esc(c.campo)}</div><div>${esc(c.texto)}${tag(c)}${pills(c.fontes)}</div></div>`).join('')}</div>` : ''}
     ${(a.porBanco || []).length ? `<div class="by-bank">${a.porBanco.map(b => `<div class="bank-box"><div class="bank-box-h">${esc(b.banco)}</div><div>${esc(b.texto)}${tag(b)}${pills(b.fontes)}</div></div>`).join('')}</div>` : ''}
     ${a.esclarecer && a.status !== 'nao_localizada' ? `<div class="clarify"><strong>Preciso saber:</strong> ${esc(a.esclarecer)}</div>` : ''}
+    ${a.biblio?.total ? `<div class="ans-sec"><div class="ans-lbl">Biblioteca de roteiros (Drive)</div>${a.biblio.especifico || a.biblio.total <= a.biblio.itens.length ? `<div class="list">${a.biblio.itens.map(bibLinha).join('')}</div>` : ''}<div style="margin-top:8px"><button class="btn btn-sm" type="button" data-act="abrirBiblioteca" data-b="${esc(a.biblio.banco || '')}" data-q="${esc(a.biblio.especifico ? a.biblio.termos.join(' ') : '')}">${svg('book', 14)} ${a.biblio.total <= a.biblio.itens.length ? 'Abrir a biblioteca' : `Ver ${a.biblio.especifico ? 'todos os' : 'os'} ${a.biblio.total} roteiros${a.biblio.banco ? ' do ' + esc(a.biblio.banco) : ''} na biblioteca`}</button></div></div>` : ''}
     ${a.pdf?.originais?.length ? `<div class="ans-sec"><div class="ans-lbl">Roteiro original (PDF)</div><div class="stack" style="gap:8px">${a.pdf.originais.map(o => `<div class="row" style="justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><span><b>${esc(o.nome || 'roteiro.pdf')}</b><br><span class="small muted">${esc(o.titulo)}</span></span><button class="btn btn-primary btn-sm" type="button" data-act="baixarOriginal" data-p="${esc(o.caminho)}" data-n="${esc(o.nome || '')}">${svg('book', 15)} Baixar</button></div>`).join('')}</div></div>` : ''}
-    ${a.pdf ? `<div class="ans-sec"><div class="ans-lbl">${a.pdf.originais?.length ? 'Resumo da base em PDF (todos os documentos do banco)' : 'Documentos no PDF'}</div>${a.pdf.originais?.length ? '' : '<div class="small muted" style="margin-bottom:6px">O PDF original deste banco ainda não foi enviado ao site; segue o roteiro como está cadastrado na base.</div>'}<ul>${a.pdf.docs.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div style="margin-top:8px"><button class="btn ${a.pdf.originais?.length ? '' : 'btn-primary'}" type="button" data-act="baixarPdf" data-ids="${esc(a.pdf.ids.join(','))}" data-t="${esc(a.pdf.titulo)}">${svg('book', 16)} ${a.pdf.originais?.length ? 'Baixar resumo em PDF' : 'Baixar PDF'}</button></div></div>` : ''}
+    ${a.pdf ? `<div class="ans-sec"><div class="ans-lbl">${a.pdf.originais?.length ? 'Resumo da base em PDF (todos os documentos do banco)' : 'Documentos no PDF'}</div>${a.pdf.originais?.length || a.biblio?.total ? '' : '<div class="small muted" style="margin-bottom:6px">O PDF original deste banco ainda não foi enviado ao site; segue o roteiro como está cadastrado na base.</div>'}<ul>${a.pdf.docs.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div style="margin-top:8px"><button class="btn ${a.pdf.originais?.length ? '' : 'btn-primary'}" type="button" data-act="baixarPdf" data-ids="${esc(a.pdf.ids.join(','))}" data-t="${esc(a.pdf.titulo)}">${svg('book', 16)} ${a.pdf.originais?.length ? 'Baixar resumo em PDF' : 'Baixar PDF'}</button></div></div>` : ''}
     ${divs}${blocks}${sug}${actions}
   </div>`;
 }
@@ -1508,7 +1527,7 @@ function bindLiveSuggest(input, box, ctxFn = () => ({})) {
    Navegação
    ========================================================= */
 const NAV = [
-  ['inicio', 'Início', 'home'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['bancos', 'Bancos', 'bank'],
+  ['inicio', 'Início', 'home'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['biblioteca', 'Biblioteca de roteiros', 'book'], ['bancos', 'Bancos', 'bank'],
   ['categorias', 'Categorias', 'tag'], ['tratativas', 'Tratativas e Dúvidas', 'case'], ['historico', 'Histórico', 'clock'], ['favoritos', 'Favoritos', 'star'],
 ];
 function tileList() {
@@ -1522,6 +1541,7 @@ function tileList() {
     { id: 'matrizes', ic: 'tag', t: 'Matrizes', n: `${matrizes().length} grade${matrizes().length === 1 ? '' : 's'} por banco` },
     { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'Assistente: pergunte, mande print ou arquivo' },
     { id: 'base', ic: 'book', t: 'Base de conhecimento', n: `${S.docs.size} doc. · ${nT} trechos` },
+    { id: 'biblioteca', ic: 'book', t: 'Biblioteca de roteiros', n: 'PDFs da pasta do Drive' },
     { id: 'recados', ic: 'bell', t: 'Recados operacionais', n: recadosResumo() },
     { id: 'bancos', ic: 'bank', t: 'Bancos', n: `${nB} com material` },
     { id: 'categorias', ic: 'tag', t: 'Categorias', n: `${(S.catalog.categorias || []).length} assuntos` },
@@ -1563,7 +1583,7 @@ function route() {
   const arg = rest.join('-');
   const V = {
     inicio: vInicio, assistente: vAssistente, busca: vBusca, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
-    tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, matrizes: vMatrizes, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
+    tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, matrizes: vMatrizes, biblioteca: vBiblioteca, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
   };
   if (V[r]) V[r]();
   else if (head === 'documento') vDocumento(arg);
@@ -1639,6 +1659,7 @@ LIVE.homeTiles = el => {
     ['#assistente', 'chat', 'Assistente', 'Pergunte do seu jeito e receba a resposta com a fonte', 'Perguntar agora', true],
     ['', 'search', 'Buscar na base', 'Ache uma regra, código ou trecho em todos os roteiros', 'Digite no topo da página', false, 'focusSearch'],
     ['#base', 'book', 'Base de conhecimento', 'Roteiros, comunicados e orientações cadastrados', `${S.docs.size} documentos · ${nT} trechos`],
+    ['#biblioteca', 'book', 'Biblioteca de roteiros', 'Todos os roteiros em PDF da pasta do Drive, por banco e convênio', 'Abrir biblioteca'],
     ['#adicionar', 'plus', 'Adicionar conteúdo', 'Envie PDF, print ou texto para a base', 'Novo material'],
     ['#bancos', 'bank', 'Bancos', 'A área de cada banco, sem misturar regras', `${nB} com material`],
     ['#categorias', 'tag', 'Categorias', 'Margem, averbação, anuência, portabilidade e outros', `${(S.catalog.categorias || []).length} assuntos`],
@@ -3312,7 +3333,10 @@ async function gerarPdfRoteiro(ids, titulo) {
 function pedidoRoteiro(question) {
   const nq = norm(question);
   if (!/\b(roteiro|roteiros|manual|material|regras)\b/.test(nq) && !/\bpdf\b/.test(nq)) return null;
-  if (!/\b(pdf|manda|mande|mandar|envia|envie|enviar|baixar|baixa|baixe|quero|preciso|passa|passe|me da|gera|gerar|imprimir)\b/.test(nq)) return null;
+  const verbo = /\b(pdf|manda|mande|mandar|envia|envie|enviar|baixar|baixa|baixe|quero|preciso|passa|passe|me da|gera|gerar|imprimir|tem|tens|existe)\b/.test(nq);
+  // "roteiro gov santa catarina", "roteiro do daycoval de sorocaba": pedido curto, sem pergunta sobre regra.
+  const curto = /\broteiros?\b/.test(nq) && !/\?|\b(como|qual|quais|pode|posso|aceita|faz|fazem|precisa|quanto|quantos|quando|onde|porque|por que|o que|diz|fala|explica|regra)\b/.test(nq);
+  if (!verbo && !curto) return null;
   const banco = detectBancos(question)[0];
   if (!banco) return /\b(roteiro|roteiros|manual)\b/.test(nq) ? { semBanco: true, ids: [] } : null;
   const convNomes = { clt: 'Consignado CLT', fgts: 'FGTS', siape: 'SIAPE', inss: 'INSS', prefeitura: 'Consignado Público', 'credito pessoal': 'Crédito Pessoal' };
@@ -3342,6 +3366,78 @@ async function anexarOriginal(id, arquivo) {
 }
 const botaoOriginal = (d, rotulo = 'Baixar roteiro original (PDF)', cls = 'btn btn-sm') => d?.arquivoOriginal?.caminho
   ? `<button class="${cls}" type="button" data-act="baixarOriginal" data-p="${esc(d.arquivoOriginal.caminho)}" data-n="${esc(d.arquivoOriginal.nome || '')}">${svg('book', 15)} ${esc(rotulo)}</button>` : '';
+/* =========================================================
+   Biblioteca de roteiros: os PDFs da pasta do Drive da NEXTT (versão mais recente de cada arquivo).
+   O índice fica no armazenamento "roteiros" e só é carregado quando alguém abre a biblioteca ou pede um roteiro.
+   ========================================================= */
+let bibCarregando = null;
+function carregarBiblioteca() {
+  if (S.biblio) return Promise.resolve(S.biblio);
+  if (!bibCarregando) bibCarregando = (async () => {
+    const sb = window.NEXTT_SB; if (!sb) throw new Error('indisponível');
+    const { data, error } = await sb.storage.from('roteiros').download('_biblioteca/biblioteca.json');
+    if (error) throw error;
+    const j = JSON.parse(await data.text());
+    j.itens.forEach(i => { i._n = ' ' + norm(`${i.banco} ${i.titulo} ${i.pasta || ''}`).replace(/[^a-z0-9+]+/g, ' ') + ' '; });
+    S.biblio = j; return j;
+  })().catch(e => { bibCarregando = null; throw e; });
+  return bibCarregando;
+}
+const linkDrive = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+const BIB_PARAR = new Set(('roteiro roteiros manual manuais pdf pdfs me manda mande mandar envia envie enviar baixar baixa baixe quero queria preciso passa passe '
+  + 'da do de dos das o a os as em no na nos nas e para pra por favor banco bancos operacional operacionais ro arquivo arquivos material regras gera gerar '
+  + 'imprimir qual quais tem voce pode um uma ai aqui oi ola bom dia tarde noite prefeitura prefeituras pref municipio municipal cidade estado convenio '
+  + 'convenios atualizado atualizada novo nova ultimo ultima versao').split(' '));
+const BIB_TROCA = { governo: 'gov', gov: 'gov', emprestimo: 'emp', cartao: 'cart', beneficio: 'benef' };
+function bibTermos(texto, banco) {
+  const fora = new Set();
+  if (banco) {
+    const b = bancosConhecidos().find(x => x.nome === banco);
+    [banco, ...(b?.aliases || [])].forEach(n => norm(n).split(/[^a-z0-9+]+/).forEach(w => w && fora.add(w)));
+  }
+  return [...new Set(norm(texto).split(/[^a-z0-9+]+/).filter(t => t.length > 1 && !BIB_PARAR.has(t) && !fora.has(t)).map(t => BIB_TROCA[t] || t))];
+}
+function bibBusca(itens, texto, banco) {
+  const termos = bibTermos(texto, banco);
+  const lista = (banco ? itens.filter(i => i.banco === banco) : itens).filter(i => termos.every(t => i._n.includes(' ' + t)));
+  return { termos, lista: lista.sort((x, y) => String(y.data).localeCompare(String(x.data)) || x.titulo.localeCompare(y.titulo, 'pt-BR')) };
+}
+// Para a assistente: roteiros da biblioteca que combinam com o pedido.
+async function bibParaPergunta(question, banco) {
+  let b; try { b = await carregarBiblioteca(); } catch { return null; }
+  const r = bibBusca(b.itens, question, banco || '');
+  if (!r.termos.length && !banco) return null;
+  return { especifico: r.termos.length > 0, termos: r.termos, banco: banco || '', total: r.lista.length,
+    itens: r.lista.slice(0, 8).map(i => ({ titulo: i.titulo, banco: i.banco, data: i.data, id: i.id })) };
+}
+const bibLinha = i => `<div class="li" style="align-items:center"><div class="li-main"><div class="li-title">${esc(i.titulo)}</div>
+  <div class="li-sub">${esc(i.banco)}${i.pasta ? ' · ' + esc(i.pasta) : ''} · arquivo de ${esc(fmtDate(i.data))}${String(i.data) < '2026' ? ' <span style="color:var(--warn)">(confira se ainda vale)</span>' : ''}</div></div>
+  <a class="btn btn-sm btn-primary" href="${linkDrive(i.id)}" target="_blank" rel="noopener">${svg('book', 14)} Abrir PDF</a></div>`;
+let bibFiltro = { q: '', banco: '' };
+function vBiblioteca() {
+  view().innerHTML = `<div class="page-head"><div><div class="eyebrow">Roteiros em PDF</div><h1>Biblioteca de roteiros</h1>
+      <p>Os roteiros da pasta do Drive da NEXTT, na versão mais recente de cada arquivo. Procure pelo banco, convênio, prefeitura, governo ou produto.</p></div></div>
+    <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+      <select id="bibBanco" class="chip chip-btn" aria-label="Filtrar por banco"><option value="">Todos os bancos</option></select>
+      <input id="bibQ" type="search" placeholder="Ex.: Sorocaba, Gov SC, INSS, SIAPE, cartão" value="${esc(bibFiltro.q)}" style="flex:1;min-width:180px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface)">
+    </div>
+    <div class="small muted" id="bibInfo" style="margin-bottom:12px"></div>
+    <section class="panel" id="bibLista"><div class="empty">Carregando a biblioteca…</div></section>`;
+  carregarBiblioteca().then(b => {
+    if (!$('#bibLista')) return;
+    const bancos = [...new Set(b.itens.map(i => i.banco))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
+    $('#bibBanco').innerHTML = `<option value="">Todos os bancos</option>` + bancos.map(n => `<option ${bibFiltro.banco === n ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    const desenha = () => {
+      const { lista } = bibBusca(b.itens, bibFiltro.q, bibFiltro.banco);
+      const MAX = 150;
+      $('#bibInfo').textContent = `${lista.length} roteiro${lista.length === 1 ? '' : 's'}${bibFiltro.banco || bibFiltro.q ? ' encontrados' : ' na biblioteca'}${lista.length > MAX ? ` · mostrando os ${MAX} mais recentes, refine a busca` : ''} · a data é a do arquivo no Drive.`;
+      $('#bibLista').innerHTML = lista.length ? `<div class="list">${lista.slice(0, MAX).map(bibLinha).join('')}</div>` : '<div class="empty">Nenhum roteiro encontrado. Tente outro nome (ex.: só o nome da cidade).</div>';
+    };
+    $('#bibBanco').onchange = e => { bibFiltro.banco = e.target.value; desenha(); };
+    $('#bibQ').oninput = e => { bibFiltro.q = e.target.value; desenha(); };
+    desenha();
+  }).catch(() => { const el = $('#bibLista'); if (el) el.innerHTML = '<div class="empty">Não foi possível carregar a biblioteca. Atualize a página e tente de novo.</div>'; });
+}
 function vRecados() {
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow">Equipe NEXTT</div><h1>Recados operacionais</h1>
@@ -3489,6 +3585,7 @@ const ACT = {
   logout: async () => { try { await fetch('/api/logout', { method: 'POST' }); } catch {} location.href = 'login.html'; },
   eqCopy: () => copiarTexto($('#eqTxt')?.value || '', 'Mensagem copiada'),
   baixarOriginal: el => baixarOriginal(el.dataset.p, el.dataset.n),
+  abrirBiblioteca: el => { bibFiltro = { banco: el.dataset.b || '', q: el.dataset.q || '' }; if (location.hash === '#biblioteca') vBiblioteca(); else location.hash = '#biblioteca'; },
   baixarPdf: el => gerarPdfRoteiro(String(el.dataset.ids || '').split(',').filter(Boolean), el.dataset.t || 'Roteiro'),
   eqReset: el => eqAcao({ op: 'reset', id: el.dataset.id }, el.dataset.nome, el.dataset.login),
   eqAtivo: el => eqAcao({ op: 'ativo', id: el.dataset.id, ativo: el.dataset.v === '1' }),
