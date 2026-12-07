@@ -460,6 +460,7 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3200);
 }
 const icon = {
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -973,11 +974,11 @@ function updateCtx(ctx, q) {
 
 /* ---- Cache de respostas (mesma pergunta + mesmo contexto + mesma base) ---- */
 const dataVer = () => `${S.docs.size}:${S.trats.size}:${[...S.docs.values()].reduce((m, d) => Math.max(m, Date.parse(d.criadoEm) || 0), 0)}:${[...S.trats.values()].reduce((m, t) => Math.max(m, Date.parse(t.atualizadoEm || t.criadoEm) || 0), 0)}`;
-function cacheGet(k) { const c = LS.get('ansCache9', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
+function cacheGet(k) { const c = LS.get('ansCache11', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
 function cachePut(k, v) {
-  const c = LS.get('ansCache9', {}); c[k] = { t: Date.now(), v };
+  const c = LS.get('ansCache11', {}); c[k] = { t: Date.now(), v };
   Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(40).forEach(x => delete c[x]);
-  LS.set('ansCache9', c);
+  LS.set('ansCache11', c);
 }
 
 function linhasSemIA(it, q, max) {
@@ -1493,6 +1494,9 @@ function msgFontes(m) {
   if (m === 'fav') return S.favs.find(f => f.id === favOpen)?.fontes || [];
   return S.chat.msgs[+m]?.fontes || [];
 }
+// Sites de apoio (ex.: iCred Academy): documentos com origem.site e origem.links [{t, u}].
+const linksSite = d => (d?.origem?.site ? (d.origem.links?.length ? d.origem.links : [{ t: d.titulo, u: d.origem.assetUrl }]) : []).filter(l => /^https:\/\//.test(l.u || ''));
+const botoesSite = (links, cls = 'btn btn-sm') => links.map(l => `<a class="${cls}" href="${esc(l.u)}" target="_blank" rel="noopener">${svg('link', 14)} ${esc(l.t)}</a>`).join('');
 function renderAnswer(m, msgIndex, ctx = 'chat') {
   const a = m.answer, fontes = m.fontes || [];
   if (a.saudacao) {
@@ -1526,6 +1530,8 @@ function renderAnswer(m, msgIndex, ctx = 'chat') {
     ${(a.porBanco || []).length ? `<div class="by-bank">${a.porBanco.map(b => `<div class="bank-box"><div class="bank-box-h">${esc(b.banco)}</div><div>${esc(b.texto)}${tag(b)}${pills(b.fontes)}</div></div>`).join('')}</div>` : ''}
     ${a.esclarecer && a.status !== 'nao_localizada' ? `<div class="clarify"><strong>Preciso saber:</strong> ${esc(a.esclarecer)}</div>` : ''}
     ${a.biblio?.total ? `<div class="ans-sec"><div class="ans-lbl">Biblioteca de roteiros (Drive)</div>${a.biblio.especifico || a.biblio.total <= a.biblio.itens.length ? `<div class="list">${a.biblio.itens.map(bibLinha).join('')}</div>` : ''}<div style="margin-top:8px"><button class="btn btn-sm" type="button" data-act="abrirBiblioteca" data-b="${esc(a.biblio.banco || '')}" data-q="${esc(a.biblio.especifico ? a.biblio.termos.join(' ') : '')}">${svg('book', 14)} ${a.biblio.total <= a.biblio.itens.length ? 'Abrir a biblioteca' : `Ver ${a.biblio.especifico ? 'todos os' : 'os'} ${a.biblio.total} roteiros${a.biblio.banco ? ' do ' + esc(a.biblio.banco) : ''} na biblioteca`}</button></div></div>` : ''}
+    ${(() => { const vistos = new Set(); const ls = fontes.map(f => f.docId).filter(id => id && !vistos.has(id) && vistos.add(id)).flatMap(id => linksSite(S.docs.get(id)));
+      return ls.length ? `<div class="ans-sec"><div class="ans-lbl">Site de apoio</div><div class="row" style="gap:8px;flex-wrap:wrap">${botoesSite(ls)}</div></div>` : ''; })()}
     ${a.pdf?.originais?.length ? `<div class="ans-sec"><div class="ans-lbl">Roteiro original (PDF)</div><div class="stack" style="gap:8px">${a.pdf.originais.map(o => `<div class="row" style="justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><span><b>${esc(o.nome || 'roteiro.pdf')}</b><br><span class="small muted">${esc(o.titulo)}</span></span><button class="btn btn-primary btn-sm" type="button" data-act="baixarOriginal" data-p="${esc(o.caminho)}" data-n="${esc(o.nome || '')}">${svg('book', 15)} Baixar</button></div>`).join('')}</div></div>` : ''}
     ${a.pdf ? `<div class="ans-sec"><div class="ans-lbl">${a.pdf.originais?.length ? 'Resumo da base em PDF (todos os documentos do banco)' : 'Documentos no PDF'}</div>${a.pdf.originais?.length || a.biblio?.total ? '' : '<div class="small muted" style="margin-bottom:6px">O PDF original deste banco ainda não foi enviado ao site; segue o roteiro como está cadastrado na base.</div>'}<ul>${a.pdf.docs.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div style="margin-top:8px"><button class="btn ${a.pdf.originais?.length ? '' : 'btn-primary'}" type="button" data-act="baixarPdf" data-ids="${esc(a.pdf.ids.join(','))}" data-t="${esc(a.pdf.titulo)}">${svg('book', 16)} ${a.pdf.originais?.length ? 'Baixar resumo em PDF' : 'Baixar PDF'}</button></div></div>` : ''}
     ${divs}${blocks}${sug}${actions}
@@ -2193,7 +2199,7 @@ function vDocumento(id) {
       <div class="row" style="margin-top:6px"><span class="chip chip-bank">${esc(d.banco)}</span>${d.convenio ? `<span class="chip">${esc(d.convenio)}</span>` : ''}<span class="chip">${esc(d.tipo)}</span>${(d.operacoes || []).map(o => `<span class="chip">${esc(o)}</span>`).join('')}<span class="chip">${d.atualizadoEm ? 'Atualizado ' + esc(fmtDate(d.atualizadoEm)) : 'Sem data de atualização'}</span>${docBadges(d)}</div></div>
       <div class="row">
         <button class="btn btn-sm" type="button" data-act="askDoc" data-id="${esc(id)}">${svg('chat', 15)} Perguntar sobre ele</button>
-        ${d.origem?.assetUrl && /^\/_blob\/|^https:\/\//.test(d.origem.assetUrl) ? `<a class="btn btn-sm" href="${esc(d.origem.assetUrl)}" target="_blank" rel="noopener">Arquivo original</a>` : ''}
+        ${d.origem?.site ? botoesSite(linksSite(d), 'btn btn-sm btn-primary') : d.origem?.assetUrl && /^\/_blob\/|^https:\/\//.test(d.origem.assetUrl) ? `<a class="btn btn-sm" href="${esc(d.origem.assetUrl)}" target="_blank" rel="noopener">Arquivo original</a>` : ''}
         ${botaoOriginal(d, 'Baixar original (PDF)')}
         ${S.isOwner ? `<label class="btn btn-sm" style="cursor:pointer">${svg('clip', 15)} ${d.arquivoOriginal ? 'Trocar PDF original' : 'Anexar PDF original'}<input type="file" accept="application/pdf" hidden data-anexar-original="${esc(id)}"></label>` : ''}
         <button class="btn btn-sm" type="button" data-act="editDoc" data-id="${esc(id)}">${svg('edit', 15)} Editar dados</button>
@@ -2466,6 +2472,7 @@ function vBanco(sl) {
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow"><a href="#bancos" style="text-decoration:none">Bancos</a></div><h1>${esc(b.nome)}</h1><p>${b.docs} documentos · ${b.trats} tratativas</p></div>
       <div class="row"><button class="btn btn-primary" type="button" data-act="askBank" data-b="${esc(b.nome)}">${svg('chat', 16)} Perguntar sobre o ${esc(b.nome)}</button>${docsDoRoteiro(b.nome, '').length ? `<button class="btn" type="button" data-act="baixarPdf" data-ids="${esc(docsDoRoteiro(b.nome, '').join(','))}" data-t="${esc('Roteiro ' + b.nome)}">${svg('book', 16)} Baixar roteiro em PDF</button>` : ''}<a class="btn" href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">${svg('plus', 16)} Adicionar material</a></div></div>
+    ${(() => { const ls = docs.filter(([, d]) => d.status !== 'substituido' && d.status !== 'arquivado').flatMap(([, d]) => linksSite(d)); return ls.length ? `<section class="panel" style="margin-bottom:14px"><div class="small muted" style="margin-bottom:8px">Sites de apoio do ${esc(b.nome)} (abrem em nova aba)</div><div class="row" style="gap:8px;flex-wrap:wrap">${botoesSite(ls)}</div></section>` : ''; })()}
     <div class="grid2" style="align-items:start">
       <div class="stack">${convs.map(cv => `<section class="panel">${(() => { const ors = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.arquivoOriginal?.caminho); return ors.length ? `<div class="row" style="margin-bottom:10px">${ors.map(([, d]) => botaoOriginal(d, 'Original: ' + (d.arquivoOriginal.nome || 'PDF'), 'btn btn-sm btn-primary')).join('')}</div>` : ''; })()}<div class="panel-head"><h2>${esc(cv)}</h2>${(() => { const ids = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.status !== 'substituido' && d.status !== 'arquivado' && d.tipo !== 'Matriz').map(([id]) => id); return ids.length ? `<button class="btn btn-sm btn-ghost" type="button" data-act="baixarPdf" data-ids="${esc(ids.join(','))}" data-t="${esc('Roteiro ' + b.nome + (cv !== 'Geral' ? ' – ' + cv : ''))}">${svg('book', 14)} PDF</button>` : ''; })()}</div><div class="list">${docs.filter(([, d]) => (d.convenio || 'Geral') === cv).map(([id, d]) => `<a class="li" href="#documento-${esc(id)}"><div class="li-main"><div class="li-title">${esc(d.titulo)}</div><div class="li-sub">${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}</div></a>`).join('')}</div></section>`).join('') || `<div class="empty">Nenhum roteiro do ${esc(b.nome)} na base ainda. <a href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">Adicionar material</a>.</div>`}</div>
       <div class="stack">
