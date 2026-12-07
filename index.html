@@ -156,6 +156,8 @@ body.is-home .topbar { justify-content: flex-start; }
 .qc-det .orig { margin-top: 8px; font-size: 13.5px; overflow-x: auto; }
 .qc-novo { background: var(--warn-bg); color: var(--warn); }
 @media (max-width: 560px) { .qc-kv { grid-template-columns: 1fr; gap: 2px; } .qc-kv dt { margin-top: 4px; } .qr-assist span { display: none; } .qr-box input { font-size: 16px; } }
+.welcome-top { min-height: 0; padding-block: 18px 6px; }
+.qr-tit { margin: 0; text-align: center; }
 .welcome .hint { margin-top: 14px; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; text-decoration: none; color: var(--ink); }
 .logo-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 14px; letter-spacing: .02em; }
@@ -1944,9 +1946,16 @@ function vInicio() {
   const convsUsados = new Set([...S.docs.values()].map(d => d.convenio).filter(Boolean));
   const convs = (S.catalog.convenios || []).map(c => c.nome).filter(n => convsUsados.has(n));
   view().innerHTML = `
+    <section class="welcome welcome-top">
+      <img class="welcome-logo" src="logo.png" alt="NEXTT Time Operacional" width="150" height="150">
+      <p class="eyebrow">Central Operacional</p>
+      <h1>Bem-vindo(a)!</h1>
+      <p class="sub">${greet()}. Tire suas dúvidas sobre roteiros, regras e procedimentos dos bancos, com a fonte de cada resposta.</p>
+      <a class="orb" href="#assistente" aria-label="Abrir a assistente"><img src="assistente.png" alt="" width="136" height="136"></a>
+      <div class="orb-label">Fale com a assistente</div>
+    </section>
     <section class="qr-hero">
-      <div class="qr-brand"><img src="logo.png" alt="NEXTT" width="44" height="44"><div><p class="eyebrow" style="margin:0">Central Operacional · ${esc(greet())}</p><h1>Consulta rápida</h1></div>
-        <a class="qr-assist" href="#assistente" title="Perguntar do seu jeito à assistente"><img src="assistente.png" alt="" width="34" height="34"><span>Assistente</span></a></div>
+      <p class="eyebrow qr-tit">Consulta rápida: pesquise e ache a regra na hora</p>
       <form class="qr-box" id="qrForm" role="search">
         ${svg('search', 20)}
         <input id="qrQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Pesquise: banco, convênio, operação, regra… ex.: Paraná porta C6 com 25 pagas" aria-label="Pesquisar no material" value="${esc(QR.q)}">
