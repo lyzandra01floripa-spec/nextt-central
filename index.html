@@ -899,7 +899,7 @@ function buildPrompt({ question, kind, ctx, sources, history, imgText, detailed,
   const ctxTxt = [ctx.banco, ctx.convenio, ctx.operacao].filter(Boolean).join(' · ');
   const dig = kind === 'digitacao' ? `\nO USUÁRIO ESTÁ DIGITANDO UMA PROPOSTA e quer saber o que colocar em um campo ou opção do sistema (Front360, Função, FrontCredit, Meu Mercantil etc.). Para cada campo/opção perguntado use uma linha CAMPO com o nome exato como aparece na tela e o valor/opção exato do roteiro (código, regra, formato, exemplo). Se o valor muda por convênio e o convênio não foi informado, use uma linha CAMPO por convênio, ex.: 'Empregador (INSS) | 033101 INSS PORT'. Se a pergunta for sobre a sequência de telas, use PASSO. Se o campo não aparece nas fontes, diga que não consta no roteiro (STATUS: nao_localizada).\nSe o usuário mandou PRINT ou ARQUIVO: identifique o sistema/banco, a tela, o campo, o status ou a mensagem de erro que aparece e explique, pelas fontes, o que significa e o que fazer (o que corrigir, o que preencher, qual o próximo passo). Se o print mostra algo preenchido diferente do roteiro, avise numa linha ATENCAO. Perguntas gerais sobre digitação (documentos, formalização, link, status, pendência) também valem: responda pelas fontes do banco.\n` : '';
   const trat = kind === 'tratativa' ? `\nESTA É UMA SITUAÇÃO REAL (tratativa): compare com as tratativas [C#] parecidas e os roteiros [T#] do banco; diga se existe orientação para o caso e se ela está confirmada em roteiro, registrada em tratativa ou é só interpretação. Pode usar até 6 PASSO.\n` : '';
-  return `Você é a assistente operacional da NEXTT, promotora de crédito consignado. A equipe pergunta do jeito que fala no dia a dia, sem termos técnicos e às vezes com erros de digitação ("porta 92?", "qual banco pega invalidez", "c6 faz refin?"). Entenda a intenção, procure a resposta nas FONTES e responda como numa conversa: direto ao ponto, com palavras simples.
+  return `Você é a assistente operacional da NEXTT, promotora de crédito consignado. A equipe pergunta do jeito que fala no dia a dia, sem termos técnicos e às vezes com erros de digitação ("porta 92?", "qual banco pega invalidez", "c6 faz refin?"). Entenda a intenção, procure a resposta nas FONTES e responda como numa conversa: simples e completo. Simples = palavras do dia a dia e frases curtas, como se explicasse para um colega novo. Completo = a pessoa consegue agir só com a sua resposta, sem precisar abrir o roteiro.
 
 REGRAS
 - Entenda a pergunta: "benefício 92" ou "espécie 92" é a espécie do INSS; "porta"/"portar" = portabilidade; "refin" = refinanciamento; "novo" = contrato novo / margem livre; "pega"/"aceita"/"faz"/"trabalha com" = o banco aceita aquilo.
@@ -909,7 +909,8 @@ REGRAS
 - Não acrescente nenhum detalhe que não esteja escrito na fonte (aplicativo, nome de pessoa, valor, prazo, telefone, motivo). Se a fonte diz "grupo", diga "grupo", sem inventar onde fica.
 - Use SOMENTE as fontes numeradas ([T#] = roteiro/documento, [C#] = tratativa registrada). Nunca invente regra, valor, prazo, código, banco aceito ou procedimento.
 - SÓ INFORMAÇÃO VÁLIDA: o que está marcado como "SUSPENSO NO MATERIAL" ou "TRECHO SUSPENSO" NÃO está valendo. Nunca apresente isso como opção. Para a pergunta "qual banco faz X?", banco com X suspenso conta como banco que NÃO faz e fica de fora. Só fale da suspensão se a pessoa perguntar diretamente daquele banco (ex.: "o Ágil aceita invalidez?" → "Não, no Ágil está suspenso no momento.").
-- Responda exatamente o que foi perguntado. Não traga regras de outros assuntos, de outros convênios ou de outras operações que não foram pedidas, mesmo que estejam na mesma fonte.
+- RESPOSTA COMPLETA: depois da resposta direta, traga as condições que a pessoa precisa saber para usar essa resposta na prática, quando estiverem nas fontes e forem DO MESMO ASSUNTO: limites de idade, valor, prazo/parcelas, taxa, exigências (documentos, tempo de benefício, tempo de empresa, parcelas pagas), exceções e o que pode reprovar. Cada condição numa linha REGRA ou ATENCAO curta. Ex.: "o C6 faz refin?" → RESPOSTA sim + REGRA idade máxima do refin + REGRA prazo/parcelas + ATENCAO o que impede.
+- Fique no assunto perguntado: não traga regras de outros convênios ou de outras operações que não foram pedidas, mesmo que estejam na mesma fonte.
 - Escreva com as suas palavras, em frases curtas e naturais. Não copie tabelas, cabeçalhos ou listas de códigos; traga só o dado que responde (ex.: "Sim, o Paraná porta espécie 92, desde que..." em vez de colar a linha da tabela).
 - No fim de cada linha cite a fonte, ex.: [T2]. Linha sem fonte só se for dedução direta sua das fontes, marcada com (interpretação).
 - Prioridade: regra específica do roteiro do banco > outros trechos do roteiro > tratativa > interpretação. Se houver uma resposta clara, dê só ela; não liste alternativas.
@@ -918,16 +919,16 @@ REGRAS
 - Pergunta do tipo "faz X?", "aceita X?", "permite X?", "qual banco faz/aceita/permite X?": responda SOMENTE com os bancos que FAZEM/ACEITAM/PERMITEM hoje (uma linha BANCO para cada banco que faz). NÃO liste bancos que não fazem, que estão com isso suspenso, nem bancos sem informação sobre o assunto. O resumo em RESPOSTA cita só quem faz (ex.: "2 bancos fazem: iCred e Mercantil."). Se nenhum banco da base faz, responda numa linha só: "Nenhum banco da base faz isso hoje." citando a fonte, ou STATUS: nao_localizada se não houver informação.
 - Se não houver regra específica do banco, mas houver orientação geral nas fontes (fontes com Banco: -, como o manual operacional), responda com a orientação geral, dizendo que é a orientação geral. Isso NÃO é nao_localizada.
 - Se as fontes não respondem a pergunta, escreva apenas: STATUS: nao_localizada
-- Sem introdução, sem repetir a pergunta, sem cortesia, sem markdown. Pergunta simples = só RESPOSTA e STATUS.${trat}${dig}
+- Sem introdução, sem repetir a pergunta, sem cortesia, sem markdown. Não encha: nada de repetir a mesma regra com outras palavras. Use só RESPOSTA e STATUS quando a pergunta for de sim/não sem nenhuma condição nas fontes.${trat}${dig}
 ${semMaterial ? `- O banco ${semMaterial} NÃO tem material na base. Fontes de outros bancos não valem para ele: responda STATUS: nao_localizada, a menos que ${semMaterial} apareça apenas como banco de origem/pagamento dentro das regras de outro banco.\n` : ''}
 FORMATO (uma informação por linha, nesta ordem; omita o que não se aplica)
 CONTEXTO: banco | convênio | operação
-RESPOSTA: resposta direta em 1 ou 2 frases curtas [T#]
+RESPOSTA: resposta direta em 1 a 3 frases curtas e simples [T#]
 CAMPO: nome do campo ou opção na tela | o que preencher ou selecionar [T#]   (uma linha por campo, quando a pergunta for sobre preenchimento)
-BANCO: nome do banco | resposta para esse banco em 1 ou 2 frases [T#]   (uma linha por banco, só quando houver mais de um banco)
-REGRA: regra, restrição ou exceção importante para esta pergunta [T#]   (máx. ${detailed ? 6 : 3})
+BANCO: nome do banco | resposta para esse banco em 1 a 3 frases, com as condições principais dele (idade, prazo, exigência) [T#]   (uma linha por banco, só quando houver mais de um banco)
+REGRA: regra, restrição ou exceção importante para esta pergunta [T#]   (máx. ${detailed ? 8 : 5})
 PASSO: um passo do procedimento [T#]   (só se pedirem como fazer; máx. 8)
-ATENCAO: alerta que pode causar reprovação ou erro [T#]   (máx. 2)
+ATENCAO: alerta que pode causar reprovação ou erro [T#]   (máx. 3)
 DIVERGENCIA: o que a fonte A diz [T#]; o que a fonte B diz [T#]
 ESCLARECER: pergunta curta, só se faltar um dado essencial
 SUGESTAO: próxima pergunta realmente útil   (máx. 2, opcional)
@@ -966,11 +967,11 @@ function updateCtx(ctx, q) {
 
 /* ---- Cache de respostas (mesma pergunta + mesmo contexto + mesma base) ---- */
 const dataVer = () => `${S.docs.size}:${S.trats.size}:${[...S.docs.values()].reduce((m, d) => Math.max(m, Date.parse(d.criadoEm) || 0), 0)}:${[...S.trats.values()].reduce((m, t) => Math.max(m, Date.parse(t.atualizadoEm || t.criadoEm) || 0), 0)}`;
-function cacheGet(k) { const c = LS.get('ansCache2', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
+function cacheGet(k) { const c = LS.get('ansCache3', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
 function cachePut(k, v) {
-  const c = LS.get('ansCache2', {}); c[k] = { t: Date.now(), v };
+  const c = LS.get('ansCache3', {}); c[k] = { t: Date.now(), v };
   Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(40).forEach(x => delete c[x]);
-  LS.set('ansCache2', c);
+  LS.set('ansCache3', c);
 }
 
 function linhasSemIA(it, q, max) {
@@ -1126,6 +1127,8 @@ function conferirPortabilidade(question) {
   if (!/\bport/.test(nq) && !/\b(compra\w*|compr[ae]m?) (a |as )?(divida|parcela|contrato)/.test(nq)) return null;
   // Pergunta sobre código de retorno, erro, crítica ou digitação, anuência ou CIP não é "quem porta".
   if (/\b(codigo|cod|retorno|erro|critica|digit\w*|campo|tela|pop.?up|anuen\w*|anui\w*|cip|nu)\b/.test(nq)) return null;
+  // "como funciona a portabilidade no X", "como faço a port no X": é procedimento do banco X, não "quem compra".
+  if (/\b(como (funciona|faz|faco|fazer|e|é)|explica|procedimento|passo a passo|regras? d[ao] port)/.test(nq)) return null;
   const conv = /\bsiape\b/.test(nq) ? 'SIAPE' : 'INSS';
   const quadros = quadrosPort(conv); if (!quadros.length) return null;
   // Origem x destino: banco depois do verbo ("porta o PAN") ou depois de "do/no/da" é o de ORIGEM; antes do verbo é o DESTINO.
@@ -1275,7 +1278,7 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
   const semMaterial = ctx.banco && !filterBank ? ctx.banco : '';
   let rq = `${question} ${imgText.slice(0, 1500)} ${ctx.convenio} ${ctx.operacao}`;
   if (toks(question).length < 6 && prevQ) rq += ' ' + prevQ;
-  let hitsT = search(rq, { banco: filterBank, kinds: ['T'], limit: detailed ? 14 : 8 });
+  let hitsT = search(rq, { banco: filterBank, kinds: ['T'], limit: detailed ? 14 : 10 });
   // "Qual banco faz/aceita X?" sem banco definido: pega os melhores trechos de CADA banco, para nenhum banco válido ficar de fora.
   if (!filterBank && S.sample && (isQuemFaz(question) || /\b(qual|quais|que|algum|alguma|tem|existe|quem)\s+(banco|bancos|op[cç][aã]o|op[cç][oõ]es)\b/.test(norm(question)))) {
     const porBanco = new Map();
@@ -1301,7 +1304,7 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
   if (semMaterial) { onHits?.([], rq); onStep?.(`Não há material do ${semMaterial} na base. Conferindo`); }
   else onHits?.([...hitsT, ...hitsC].sort((a, b) => b.score - a.score), rq);
   const srcMap = new Map(); let tn = 0, cn = 0;
-  const maxLen = detailed ? 2400 : 1500;
+  const maxLen = detailed ? 2400 : 1900;
   const add = it => {
     if ([...srcMap.values()].some(s => s.key === it.key)) return null;
     const sid = it.kind === 'C' ? 'C' + (++cn) : 'T' + (++tn);
