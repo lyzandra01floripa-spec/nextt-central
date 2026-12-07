@@ -116,6 +116,46 @@ body.is-home .topbar { justify-content: flex-start; }
 .welcome-ask input { flex: 1; min-width: 0; border: 0; background: none; font-size: 15px; padding: 8px 0; }
 .welcome-ask input:focus { outline: none; }
 .welcome-ask button { border: 0; border-radius: 999px; width: 42px; height: 42px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; flex: none; }
+/* Consulta rápida */
+.qr-hero { max-width: 860px; margin: 6px auto 12px; display: flex; flex-direction: column; gap: 12px; }
+.qr-brand { display: flex; align-items: center; gap: 12px; }
+.qr-brand > img { border-radius: 50%; flex: none; }
+.qr-brand h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); letter-spacing: -.01em; }
+.qr-assist { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600; font-size: 13.5px; flex: none; }
+.qr-assist img { border-radius: 50%; }
+.qr-box { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 6px 8px 6px 14px; box-shadow: 0 8px 24px rgba(16, 27, 54, .08); color: var(--muted); }
+.qr-box input { flex: 1; min-width: 0; border: 0; background: none; font-size: 17px; padding: 10px 0; color: var(--ink); font-family: inherit; }
+.qr-box input:focus { outline: none; }
+.qr-box input::-webkit-search-cancel-button { display: none; }
+.qr-box-sm { border-width: 1px; border-color: var(--line); box-shadow: none; }
+.qr-box-sm input { font-size: 15px; padding: 6px 0; }
+.qr-x { border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; padding: 2px 8px; }
+.qr-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.qr-filtros select { flex: 1 1 150px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; max-width: 100%; }
+.qr-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.qr-cats .chip { flex: none; padding: 5px 11px; font-size: 13px; }
+.qr-aviso, .qr-info, .qr-res { max-width: 860px; margin-inline: auto; }
+.qr-aviso { margin-bottom: 10px; font-size: 13.5px; }
+.qr-info { margin-bottom: 8px; min-height: 1em; }
+.qr-res { display: flex; flex-direction: column; gap: 10px; padding-bottom: 30px; }
+.qc { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.qc-hl { border-left-color: var(--accent); box-shadow: 0 6px 18px rgba(16, 27, 54, .07); }
+.qc-ok { border-left-color: var(--ok); }
+.qc-bad { border-left-color: var(--bad); }
+.qc-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.qc-t { font-size: 15px; margin: 2px 0 6px; line-height: 1.3; }
+.qc-main { font-size: 14.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.qc-ok .qc-main > b:first-child { color: var(--ok); }
+.qc-bad .qc-main > b:first-child { color: var(--bad); }
+.qc-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 13.5px; }
+.qc-kv dt { color: var(--muted); font-weight: 600; }
+.qc-kv dd { margin: 0; overflow-wrap: anywhere; }
+.qc-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.qc-det { margin-top: 8px; }
+.qc-det summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.qc-det .orig { margin-top: 8px; font-size: 13.5px; overflow-x: auto; }
+.qc-novo { background: var(--warn-bg); color: var(--warn); }
+@media (max-width: 560px) { .qc-kv { grid-template-columns: 1fr; gap: 2px; } .qc-kv dt { margin-top: 4px; } .qr-assist span { display: none; } .qr-box input { font-size: 16px; } }
 .welcome .hint { margin-top: 14px; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; text-decoration: none; color: var(--ink); }
 .logo-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 14px; letter-spacing: .02em; }
@@ -573,7 +613,7 @@ function detectList(q, list) {
   return out;
 }
 // Bancos do catálogo + bancos que só aparecem nos documentos (ex.: Quali, Happy Consig), reconhecidos pelo nome ou pela 1ª palavra.
-const APELIDOS_BANCO = { Quali: ['qualy', 'qualli', 'quali bank'], 'Happy Consig': ['happy', 'rappy'], 'Santinvest': ['santivest', 'santinvest'], 'iCred': ['icred', 'i cred'] };
+const APELIDOS_BANCO = { Quali: ['qualy', 'qualli', 'quali bank'], 'Happy Consig': ['happy', 'rappy'], 'Santinvest': ['santivest', 'santinvest'], 'iCred': ['icred', 'i cred'], 'Banco 360 Consig': ['360', 'banco 360', '360 consig', '360consig'] };
 function bancosConhecidos() {
   const cat = S.catalog.bancos || [];
   const ja = new Set(cat.map(b => norm(b.nome)));
@@ -583,7 +623,8 @@ function bancosConhecidos() {
     .map(b => APELIDOS_BANCO[b.nome] ? { ...b, aliases: [...(b.aliases || []), ...APELIDOS_BANCO[b.nome]] } : b);
 }
 const detectBancos = q => detectList(q, bancosConhecidos());
-const detectConvenios = q => detectList(q, S.catalog.convenios || []);
+const APELIDOS_CONV = { 'Governo de SC': ['gov sc', 'govsc', 'gov santa catarina', 'governo de santa catarina'], 'Governo do PR': ['gov pr', 'govpr', 'gov parana', 'governo parana', 'governo do parana'], 'SIAPE': ['servidor federal'], 'Consignado CLT': ['privado', 'trabalhador'] };
+const detectConvenios = q => detectList(q, (S.catalog.convenios || []).map(c => APELIDOS_CONV[c.nome] ? { ...c, aliases: [...(c.aliases || []), ...APELIDOS_CONV[c.nome]] } : c));
 const convTipo = nome => (S.catalog.convenios || []).find(c => c.nome === nome)?.tipo || '';
 
 /* Informação suspensa não vale como regra: separa as linhas suspensas do resto do trecho.
@@ -610,7 +651,7 @@ function buildIndex() {
       const textoLimpo = String(t.texto || '').replace(/^Quadro geral "Regras de Portabilidade[^\n]*\n+/, '');
       const sp = separarSuspensos(t.secao, textoLimpo);
       items.push({
-        kind: 'T', key: `T:${id}:${i}`, docId: id, idx: i, banco: t.banco || d.banco || '', convenio: d.convenio || '',
+        kind: 'T', key: `T:${id}:${i}`, docId: id, idx: i, tData: t.atualizadoEm || '', banco: t.banco || d.banco || '', convenio: d.convenio || '',
         operacoes: (t.operacoes && t.operacoes.length ? t.operacoes : d.operacoes) || [], categorias: t.categorias || [],
         secao: t.secao || '', texto: sp.todo ? sp.susp : sp.valido, susp: sp.todo ? '' : sp.susp, suspenso: sp.todo,
         docTitulo: d.titulo || '', data: d.atualizadoEm || '', tipo: d.tipo || '',
@@ -1650,7 +1691,7 @@ function route() {
   const [head, ...rest] = r.split('-');
   const arg = rest.join('-');
   const V = {
-    inicio: vInicio, assistente: vAssistente, busca: vBusca, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
+    inicio: vInicio, assistente: vAssistente, busca: vBusca, trechos: vTrechos, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
     tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, matrizes: vMatrizes, biblioteca: vBiblioteca, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
   };
   if (V[r]) V[r]();
@@ -1699,26 +1740,237 @@ const docBadges = d => [
 function greet() { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
 const EXEMPLOS = ['Quantas parcelas pagas o C6 exige para portabilidade?', 'O que significa a atividade 1178?', 'Posso agregar margem na portabilidade?', 'O que conferir antes de digitar uma portabilidade INSS?', 'Banco PAN aceita benefício em cartão magnético?'];
 
+/* =========================================================
+   Consulta rápida (página inicial): pesquisar → achar a regra → copiar → seguir o atendimento.
+   Usa só o material cadastrado (roteiros, quadros, matrizes, tratativas). Não inventa nada.
+   ========================================================= */
+const QR = (() => { let o = {}; try { o = JSON.parse(sessionStorage.getItem('nexttQR') || '{}'); } catch { /* sem armazenamento */ } return { q: '', banco: '', conv: '', cat: '', ...o }; })();
+const salvaQR = () => { try { sessionStorage.setItem('nexttQR', JSON.stringify({ q: QR.q, banco: QR.banco, conv: QR.conv, cat: QR.cat })); } catch { /* ok */ } };
+let QR_COPIA = [];
+// Filtros rápidos: termos que entram na pesquisa + categorias dos trechos que ganham prioridade.
+const QR_CATS = [
+  ['Portabilidade', 'portabilidade port', ['Portabilidade']],
+  ['Refinanciamento', 'refinanciamento refin', ['Refinanciamento']],
+  ['Refin da port', 'refinanciamento portabilidade refin port', ['Refinanciamento de Portabilidade']],
+  ['Margem', 'margem', ['Margem']],
+  ['Averbação', 'averbacao averbar', ['Averbação']],
+  ['Formalização', 'formalizacao assinatura link biometria selfie', ['Formalização']],
+  ['Anuência', 'anuencia meu inss', ['Anuência']],
+  ['Pendências', 'pendencia pendente pendencias', ['Pendências']],
+  ['Erros de digitação', 'erro digitacao critica codigo retorno', ['Erros de sistema', 'Digitação']],
+  ['Documentação', 'documentos documentacao rg cnh comprovante', ['Documentação']],
+  ['Idade', 'idade anos idade minima idade maxima', []],
+  ['Restrições', 'nao aceita nao opera nao faz restricao impedido vedado', ['Reprovação']],
+  ['Prazos', 'prazo dias prazo maximo', []],
+  ['Bancos de origem', 'bancos impedidos parcelas pagas origem', ['Portabilidade']],
+];
+const qrCat = nome => QR_CATS.find(c => c[0] === nome);
+const diasDesde = d => { const t = Date.parse(String(d || '').slice(0, 10) + 'T12:00:00'); return Number.isFinite(t) ? (Date.now() - t) / 864e5 : 1e9; };
+const qrNovo = d => diasDesde(d) <= 20;
+// Linhas complementares do trecho por assunto (ficam em "Ver detalhes").
+const QR_CAMPOS = [
+  ['Idade', /\bidade\b|\banos\b.*\b(min|max)/],
+  ['Parcelas pagas', /\bpagas?\b/],
+  ['Bancos de origem', /\b(impedid|origem)\w*/],
+  ['Restrição', /\bn[aã]o (aceita|opera|porta|faz|atende|permite)|\bvedad|\bproibid|\bsuspens|\bbloquead/],
+  ['Prazo', /\bprazo\b|\bdias? (uteis|úteis|corridos)\b/],
+  ['Pendência', /\bpend[eê]nci/],
+  ['Documentos', /\b(rg|cnh|documento|comprovante|extrato)\b/],
+];
+function qrCamposDe(texto, ja) {
+  const out = [];
+  const linhas = String(texto || '').split('\n').map(l => l.trim()).filter(l => l && !ja.has(l));
+  for (const [rot, re] of QR_CAMPOS) {
+    const l = linhas.find(x => re.test(norm(x)) && !out.some(o => o[1] === x));
+    if (l) out.push([rot, l.length > 220 ? l.slice(0, 217) + '…' : l]);
+  }
+  return out;
+}
+function qrEntendi(q) {
+  const nq = norm(q), partes = [];
+  const bs = detectBancos(q); if (bs.length) partes.push(...bs);
+  const cs = detectConvenios(q); if (cs.length) partes.push(...cs);
+  const ops = [[/refin\w* (da|de) port|refin port|port\w* \+ ?refin/, 'Refin da port'], [/\bport\w*/, 'Portabilidade'], [/\brefin\w*/, 'Refinanciamento'], [/\b(contrato )?novo\b|margem livre/, 'Contrato novo'], [/\bcart[aã]o\b/, 'Cartão']];
+  const op = ops.find(([re]) => re.test(nq)); if (op) partes.push(op[1]);
+  const pg = nq.match(/\b(\d{1,3})\s*(?:parcelas?\s*)?pagas?\b/); if (pg) partes.push(pg[1] + ' pagas');
+  const id = nq.match(/\b(\d{2})\s*anos\b/); if (id) partes.push(id[1] + ' anos');
+  return partes;
+}
+// Card de portabilidade (quadros "Portabilidade INSS/SIAPE <banco>"): resposta exata pelo número de pagas.
+function qrCardsPort(cp) {
+  const nomeO = cp.origem ? NOME_ORIGEM[cp.origem] : '';
+  const linhaAnu = cp.conv === 'INSS' || cp.linhas?.some(l => l.conv === 'INSS');
+  const anu = linhaAnu && S.docs.has(ANUENCIA_DOC) ? [['Anuência', 'Depois da NU, o cliente anui no Meu INSS, contrato por contrato, antes da CIP. Pendente não avança; confirmada: 20 dias corridos para concluir.']] : [];
+  const base = l => { const it = l.q.itens?.[0]; return { banco: l.q.banco, conv: l.conv || cp.conv, ops: ['Portabilidade'], link: it?.docId ? `#documento-${it.docId}` : '', data: it?.data, detalhes: it ? renderText(it.texto) : '' }; };
+  if (cp.resumo) return cp.linhas.map(l => {
+    const fp = fazPura(l.q), imp = String(l.q.impedidos || '').replace(/\s+/g, ' ').trim();
+    const campos = [['Operação', 'Portabilidade ' + (fp === true ? '(faz port pura)' : fp === false ? '(só com refin, não faz port pura)' : '')], ...(imp ? [['Não porta contratos de', imp]] : []), ...anu];
+    return { ...base(l), destaque: true, status: 'ok', titulo: `${l.q.banco} — Portabilidade ${l.conv}`, main: `<b>Faz portabilidade ${esc(l.conv)}.</b> Para saber se porta um contrato, pesquise com o banco de origem e as pagas (ex.: “${esc(l.q.banco)} porta PAN com 20 pagas”).`, campos };
+  });
+  const sim = cp.linhas.filter(l => l.porta), nao = cp.linhas.filter(l => !l.porta);
+  const card = (l, ok) => ({ ...base(l), destaque: true, status: ok ? 'ok' : 'bad', titulo: `${l.q.banco} — Portabilidade ${cp.conv}${nomeO ? ' · origem ' + nomeO : ''}`,
+    main: ok ? `<b>PORTA.</b> ${esc(l.texto)}` : `<b>NÃO PORTA.</b> O ${esc(l.q.banco)} ${esc(l.motivo)}.`,
+    campos: [...(nomeO ? [['Banco de origem', nomeO]] : [['Tipo', cp.pura ? 'Portabilidade pura' : 'Portabilidade']]), ['Operação', 'Portabilidade'], ...(cp.pagas !== null ? [['Parcelas pagas', String(cp.pagas)]] : []),
+      ...(String(l.q.impedidos || '').trim() ? [['Restrição (bancos impedidos)', String(l.q.impedidos).replace(/\s+/g, ' ').trim()]] : []), ...anu] });
+  if (cp.destino || cp.linhas.length === 1) return cp.linhas.map(l => card(l, l.porta));
+  const cards = sim.slice(0, 12).map(l => card(l, true));
+  if (nao.length) cards.push({ destaque: false, status: 'bad', banco: '', conv: cp.conv, ops: ['Portabilidade'], titulo: `Não portam${nomeO ? ' contrato do ' + nomeO : ''}${cp.pagas !== null ? ' com ' + cp.pagas + ' pagas' : ''}`,
+    main: nao.slice(0, 15).map(l => `<div>• <b>${esc(l.q.banco)}</b>: ${esc(l.motivo)}</div>`).join(''), campos: [] });
+  return cards;
+}
+// Card de idade: confere banco por banco a faixa cadastrada (inclui todas as linhas da matriz do assunto).
+function qrCardIdade(q, itens) {
+  if (!/\b\d{2}\s*anos\b/.test(norm(q))) return null;
+  const qt = new Set(toks(q)); const ja = new Set(itens.map(i => i.key));
+  const mx = (S.index?.items || []).filter(it => it.kind === 'T' && it.tipo === 'Matriz' && !it.suspenso && !ja.has(it.key)
+    && toks(it.docTitulo).some(w => w.length >= 3 && qt.has(w) && !/^(matriz|banc|inss|siap|regr|idad)/.test(w)));
+  const fontes = [...itens, ...mx].map(it => ({ ...it, sid: it.key }));
+  const ci = conferirIdade(q, fontes); if (!ci) return null;
+  const sim = [...ci.porBanco].filter(([, v]) => v.cabe), nao = [...ci.porBanco].filter(([, v]) => !v.cabe);
+  const fx = v => v.max >= 120 ? `a partir de ${v.min}` : `${v.min ? v.min + ' a ' : 'até '}${v.max} anos`;
+  return { destaque: true, status: sim.length ? 'ok' : 'bad', banco: '', conv: '', ops: [], titulo: `Idade: cliente de ${ci.idade} anos`,
+    main: sim.length ? `<b>Atendem (${sim.length}):</b> ${sim.map(([b, v]) => `${esc(b)} <span class="muted">(${esc(fx(v))})</span>`).join(' · ')}` : '<b>Nenhum banco com faixa simples cadastrada atende essa idade.</b>',
+    campos: nao.length ? [['Não atendem', nao.map(([b, v]) => `${b} (${fx(v)})`).join(' · ')]] : [],
+    detalhes: '<div class="small muted">Conferência automática pelas faixas de idade cadastradas. Bancos com condição (ex.: tempo de benefício) aparecem nos cards abaixo; confira a regra completa de cada um.</div>' };
+}
+function qrBuscar() {
+  const q = QR.q.trim(), cat = qrCat(QR.cat);
+  const qq = [q, cat ? cat[1] : ''].join(' ').trim();
+  const out = { destaque: [], cards: [], entendi: q ? qrEntendi(q) : [], total: 0 };
+  if (!S.index) return out;
+  if (!qq) {
+    // Só banco e/ou convênio escolhidos: lista as regras cadastradas, por convênio e na ordem do roteiro.
+    if (!QR.banco && !QR.conv) return out;
+    const its = S.index.items.filter(it => it.kind === 'T' && !it.suspenso && (!QR.banco || it.banco === QR.banco) && (!QR.conv || it.convenio === QR.conv))
+      .sort((a, b) => String(a.convenio).localeCompare(String(b.convenio)) || String(a.docTitulo).localeCompare(String(b.docTitulo)) || a.idx - b.idx);
+    const vistos = new Map(); const unicos = its.filter(it => { const k = it.banco + '|' + it.secao + '|' + it.texto.slice(0, 300); const o = vistos.get(k); if (o) { if (it.convenio && !o.includes(it.convenio)) o.push(it.convenio); return false; } const l = it.convenio ? [it.convenio] : []; vistos.set(k, l); it._convs = l; return true; });
+    out.total = unicos.length;
+    out.cards = unicos.slice(0, 40).map(it => ({ it, banco: it.banco, conv: it.convenio, convs: it._convs, ops: it.operacoes.slice(0, 2), titulo: it.secao, mainLinhas: it.texto.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 2),
+      campos: [], data: it.tData || it.data, novo: qrNovo(it.tData) || qrNovo(it.data), link: `#documento-${it.docId}`, linkAct: `data-act="focusTrecho" data-idx="${it.idx}"`, fonte: it.docTitulo, detalhes: renderText(it.texto), tipo: it.tipo }));
+    return out;
+  }
+  const cp = q ? conferirPortabilidade(q) : null;
+  if (cp?.linhas?.length) out.destaque.push(...qrCardsPort(cp).filter(c => !QR.banco || !c.banco || c.banco === QR.banco));
+  const bancoQ = QR.banco || (() => { const bs = detectBancos(q).filter(b => !cp?.origem || norm(NOME_ORIGEM[cp.origem] || '') !== norm(b)); return bs.length === 1 ? bs[0] : ''; })();
+  const convQ = QR.conv || detectConvenios(q)[0] || (cp?.linhas?.length && !cp.resumo ? cp.conv : '');
+  let hits = search(qq, { banco: bancoQ, limit: 120 });
+  hits = hits.filter(h => (!bancoQ || !h.it.banco || h.it.banco === bancoQ) && (!convQ || !h.it.convenio || h.it.convenio === convQ));
+  // Palavras raras e específicas da pesquisa (CIP, NU, códigos, nomes de tela) pesam mais que palavras comuns.
+  const nomesBanco = new Set(bancosConhecidos().flatMap(b => [b.nome, ...(b.aliases || [])]).flatMap(n => toks(n)));
+  const raras = toks(q).filter(t => !nomesBanco.has(t) && (S.index.df.get(t) || 0) > 0 && S.index.df.get(t) <= Math.max(25, S.index.N * 0.03));
+  if (raras.length) hits = hits.map(h => ({ ...h, score: h.score * Math.pow(1.8, raras.filter(t => h.it.tf.has(t)).length) })).sort((a, b) => b.score - a.score);
+  if (cat && cat[2].length) hits = hits.map(h => ({ ...h, score: h.score * (h.it.categorias.some(c => cat[2].includes(c)) ? 1.6 : 1) })).sort((a, b) => b.score - a.score);
+  if (cp?.linhas?.length) { const qk = new Set(['INSS', 'SIAPE'].flatMap(c => quadrosPort(c)).flatMap(x => (x.itens || []).map(i => i.key))); hits = hits.filter(h => !qk.has(h.it.key)); }
+  const ci = qrCardIdade(qq, hits.map(h => h.it)); if (ci) out.destaque.push(ci);
+  { const vistos = new Map(); hits = hits.filter(h => { const k = h.it.banco + '|' + h.it.secao + '|' + h.it.texto.slice(0, 300); const o = vistos.get(k); if (o) { if (h.it.convenio && !o.convs.includes(h.it.convenio)) o.convs.push(h.it.convenio); return false; } h.convs = h.it.convenio ? [h.it.convenio] : []; vistos.set(k, h); return true; }); }
+  out.total = hits.length;
+  const top = hits[0]?.score || 0;
+  out.cards = hits.filter(h => h.score >= top * 0.18).slice(0, 14).map(({ it, convs }) => {
+    const main = bestLines(it, qq, 3);
+    const ja = new Set(main);
+    const campos = it.kind === 'T' ? qrCamposDe(it.texto, ja) : [];
+    const dataT = it.tData || it.data;
+    return { it, banco: it.banco, conv: it.convenio, convs, ops: it.operacoes.slice(0, 2), titulo: it.kind === 'C' ? 'Tratativa: ' + it.secao.replace(/^Tratativa:\s*/, '') : it.secao,
+      mainLinhas: main, campos, data: dataT, novo: qrNovo(it.tData) || (it.kind === 'T' && qrNovo(it.data)),
+      link: it.kind === 'T' ? `#documento-${it.docId}` : '#tratativas', linkAct: it.kind === 'T' ? `data-act="focusTrecho" data-idx="${it.idx}"` : `data-act="focusTrat" data-id="${esc(it.tratId)}"`,
+      fonte: it.kind === 'C' ? 'Tratativa registrada' : it.docTitulo, detalhes: renderText(it.texto), tipo: it.tipo };
+  });
+  return out;
+}
+function qrCardHtml(c, q) {
+  const i = QR_COPIA.length;
+  const textoMain = c.mainLinhas ? c.mainLinhas.join('\n') : String(c.main || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const convs = c.convs?.length ? c.convs : c.conv ? [c.conv] : [];
+  QR_COPIA.push([`${c.banco || (c.destaque ? 'Consulta' : 'Regra geral')}${convs.length ? ' · ' + convs.join(', ') : ''} — ${c.titulo}`, textoMain, ...(c.campos || []).map(([k, v]) => `${k}: ${v}`)].join('\n'));
+  const chips = `<span class="chip chip-bank">${esc(c.banco || (c.destaque ? 'Consulta' : 'Regra geral'))}</span>${convs.map(cv => `<span class="chip">${esc(cv)}</span>`).join('')}${(c.ops || []).map(o => `<span class="chip">${esc(o)}</span>`).join('')}${c.tipo === 'Matriz' ? '<span class="chip">Matriz</span>' : ''}${c.novo ? `<span class="badge qc-novo">Atualizado ${esc(fmtDate(String(c.data).slice(0, 10)) || '')}</span>` : ''}`;
+  const main = c.mainLinhas ? c.mainLinhas.map(l => `<div>${highlight(l, q)}</div>`).join('') : c.main;
+  const camposVis = c.destaque ? (c.campos || []) : [];
+  const camposDet = c.destaque ? [] : (c.campos || []);
+  return `<article class="qc ${c.destaque ? 'qc-hl' : ''} ${c.status ? 'qc-' + c.status : ''}">
+    <div class="qc-top">${chips}</div>
+    <h3 class="qc-t">${esc(c.titulo)}</h3>
+    <div class="qc-main">${main}</div>
+    ${camposVis.length ? `<dl class="qc-kv">${camposVis.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+    <div class="qc-act"><button class="btn btn-sm" type="button" data-act="qrCopiar" data-i="${i}">${svg('copy', 14)} Copiar</button>
+      ${c.link ? `<a class="btn btn-sm btn-ghost" href="${esc(c.link)}" ${c.linkAct || ''}>Abrir roteiro</a>` : ''}
+      ${c.data ? `<span class="small muted">${c.fonte ? esc(c.fonte) + ' · ' : ''}${esc(fmtDate(String(c.data).slice(0, 10)) || '')}</span>` : c.fonte ? `<span class="small muted">${esc(c.fonte)}</span>` : ''}</div>
+    ${camposDet.length || c.detalhes ? `<details class="qc-det"><summary>Ver detalhes</summary>${camposDet.length ? `<dl class="qc-kv">${camposDet.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${highlight(v, q)}</dd>`).join('')}</dl>` : ''}${c.detalhes ? `<div class="orig">${c.detalhes}</div>` : ''}</details>` : ''}
+  </article>`;
+}
+function qrRecentes() {
+  const vistos = new Set(), out = [];
+  for (const it of S.index?.items || []) {
+    if (it.kind !== 'T' || it.tipo === 'Matriz') continue;
+    const d = it.tData && qrNovo(it.tData) ? it.tData : qrNovo(it.data) ? it.data : '';
+    if (!d) continue;
+    const k = it.tData ? it.key : it.docId; if (vistos.has(k)) continue; vistos.add(k);
+    out.push({ it, d, tit: it.tData ? it.secao : it.docTitulo });
+  }
+  return out.sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 8);
+}
+LIVE.qrRes = el => {
+  QR_COPIA = [];
+  const q = QR.q.trim();
+  const info = $('#qrInfo');
+  if (!q && !QR.cat && !QR.banco && !QR.conv) {
+    if (info) info.textContent = '';
+    const rec = qrRecentes();
+    el.innerHTML = `<div class="qr-vazio">
+      <div class="small muted" style="margin-bottom:8px">Exemplos de pesquisa:</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${['Paraná porta C6 com 25 pagas', 'Safra refin INSS', 'Digio portabilidade', 'Banco 360 pendência', 'INSS idade máxima', 'GOV SC bancos aceitos', 'Portabilidade com anuência', 'Paraná contrato não aparece na CIP'].map(x => `<button type="button" class="chip chip-btn" data-act="qrEx" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      ${rec.length ? `<section class="panel" style="margin-top:16px"><div class="panel-head"><h2 style="font-size:15px">Regras novas ou atualizadas (últimos 20 dias)</h2></div><div class="list">${rec.map(({ it, d, tit }) => `<a class="li" href="#documento-${esc(it.docId)}" ${it.tData ? `data-act="focusTrecho" data-idx="${it.idx}"` : ''}><div class="li-main"><div class="li-title">${esc(tit)}</div><div class="li-sub">${esc(it.banco || 'Regra geral')} · ${esc(it.convenio || 'geral')}</div></div><span class="badge qc-novo">${esc(fmtDate(String(d).slice(0, 10)))}</span></a>`).join('')}</div></section>` : ''}
+    </div>`;
+    return;
+  }
+  if (!S.index) { el.innerHTML = emptyBase(); return; }
+  const r = qrBuscar();
+  if (info) info.innerHTML = [r.entendi.length ? `Entendi: <b>${r.entendi.map(esc).join(' · ')}</b>` : '', QR.banco ? `Banco: <b>${esc(QR.banco)}</b>` : '', QR.conv ? `Convênio: <b>${esc(QR.conv)}</b>` : '', QR.cat ? `Filtro: <b>${esc(QR.cat)}</b>` : ''].filter(Boolean).join(' &nbsp;·&nbsp; ');
+  const qh = [q, qrCat(QR.cat)?.[1] || ''].join(' ');
+  const ask = q ? `<button class="btn btn-sm btn-primary" type="button" data-act="qrAsk">${svg('chat', 14)} Perguntar à assistente</button>` : '';
+  if (!r.destaque.length && !r.cards.length) {
+    el.innerHTML = `<div class="empty">Não encontrei isso no material cadastrado${QR.banco || QR.conv ? ' com os filtros escolhidos' : ''}. ${QR.banco || QR.conv || QR.cat ? '<button class="btn btn-sm" type="button" data-act="qrLimpar">Limpar filtros</button> ' : ''}${ask}</div>`;
+    return;
+  }
+  el.innerHTML = `${r.destaque.map(c => qrCardHtml(c, qh)).join('')}
+    ${r.cards.map(c => qrCardHtml(c, qh)).join('')}
+    <div class="row" style="justify-content:center;gap:8px;margin-top:6px">${ask}${q && r.total > r.cards.length ? `<a class="btn btn-sm btn-ghost" href="#trechos" data-act="qrTodos">Ver todos os ${r.total} trechos encontrados</a>` : !q && r.total > r.cards.length ? `<span class="small muted">Mostrando ${r.cards.length} de ${r.total}. Pesquise uma palavra para achar a regra.</span>` : ''}</div>`;
+};
+function qrAtualiza(imediato) {
+  clearTimeout(qrAtualiza.t);
+  const go = () => { salvaQR(); const el = $('[data-live="qrRes"]'); if (el) LIVE.qrRes(el); };
+  if (imediato) go(); else qrAtualiza.t = setTimeout(go, 220);
+}
 function vInicio() {
+  const bancos = bankStats().filter(b => b.docs).map(b => b.nome).sort((a, b) => a.localeCompare(b, 'pt'));
+  const convsUsados = new Set([...S.docs.values()].map(d => d.convenio).filter(Boolean));
+  const convs = (S.catalog.convenios || []).map(c => c.nome).filter(n => convsUsados.has(n));
   view().innerHTML = `
-    <section class="welcome">
-      <img class="welcome-logo" src="logo.png" alt="NEXTT Time Operacional" width="150" height="150">
-      <p class="eyebrow">Central Operacional</p>
-      <h1>Bem-vindo(a)!</h1>
-      <p class="sub">${greet()}. Tire suas dúvidas sobre roteiros, regras e procedimentos dos bancos, com a fonte de cada resposta.</p>
-      <a class="orb" href="#assistente" aria-label="Abrir a assistente"><img src="assistente.png" alt="" width="136" height="136"></a>
-      <div class="orb-label">Fale com a assistente</div>
-      ${S.docs.has(ANUENCIA_DOC) ? `<div class="note note-warn" style="max-width:620px;margin:6px auto 14px;text-align:left"><strong>Novidade: portabilidade INSS agora tem anuência</strong> (desde 04/12/2026, todos os bancos). Depois que vier a NU, o cliente precisa anuir no Meu INSS, contrato por contrato, antes de a portabilidade ir para a CIP. Com a anuência PENDENTE, não avança; depois de CONFIRMADA, são 20 dias corridos para concluir (exclusão + averbação). <a href="#documento-${ANUENCIA_DOC}">Ver o fluxo completo, status e checklist</a></div>` : ''}
-      <form class="welcome-ask" id="homeAsk">
-        <input id="homeQ" type="text" autocomplete="off" placeholder="Ou escreva sua dúvida aqui…" aria-label="Sua dúvida">
-        <button type="submit" aria-label="Perguntar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <section class="qr-hero">
+      <div class="qr-brand"><img src="logo.png" alt="NEXTT" width="44" height="44"><div><p class="eyebrow" style="margin:0">Central Operacional · ${esc(greet())}</p><h1>Consulta rápida</h1></div>
+        <a class="qr-assist" href="#assistente" title="Perguntar do seu jeito à assistente"><img src="assistente.png" alt="" width="34" height="34"><span>Assistente</span></a></div>
+      <form class="qr-box" id="qrForm" role="search">
+        ${svg('search', 20)}
+        <input id="qrQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Pesquise: banco, convênio, operação, regra… ex.: Paraná porta C6 com 25 pagas" aria-label="Pesquisar no material" value="${esc(QR.q)}">
+        ${QR.q ? '<button type="button" class="qr-x" data-act="qrLimparQ" aria-label="Limpar pesquisa">×</button>' : ''}
       </form>
-      <div class="live-sug welcome-sug" id="homeSug" hidden></div>
-      <button type="button" class="hint btn-ghost" data-act="openSide" style="border:0;background:none;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Todas as áreas do sistema ficam no menu</button>
-    </section>`;
-  const inp = $('#homeQ');
-  bindLiveSuggest(inp, $('#homeSug'));
-  $('#homeAsk').addEventListener('submit', e => { e.preventDefault(); const q = inp.value.trim(); if (q) startQuestion(q); });
+      <div class="qr-filtros">
+        <select id="qrBanco" aria-label="Filtrar por banco"><option value="">Todos os bancos</option>${bancos.map(b => `<option ${QR.banco === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>
+        <select id="qrConv" aria-label="Filtrar por convênio"><option value="">Todos os convênios</option>${convs.map(c => `<option ${QR.conv === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+        ${QR.banco || QR.conv || QR.cat ? '<button type="button" class="btn btn-sm btn-ghost" data-act="qrLimpar">Limpar filtros</button>' : ''}
+      </div>
+      <div class="qr-cats" role="group" aria-label="Filtros rápidos">${QR_CATS.map(([n]) => `<button type="button" class="chip chip-btn ${QR.cat === n ? 'sel' : ''}" data-act="qrCat" data-c="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    </section>
+    ${S.docs.has(ANUENCIA_DOC) && !QR.q ? `<div class="note note-warn qr-aviso"><strong>Portabilidade INSS tem anuência</strong> (desde 04/12/2026, todos os bancos): depois da NU, o cliente anui no Meu INSS, contrato por contrato, antes da CIP. Pendente não avança; confirmada: 20 dias corridos para concluir. <a href="#documento-${ANUENCIA_DOC}">Ver fluxo completo</a></div>` : ''}
+    <div id="qrInfo" class="small muted qr-info"></div>
+    <div class="qr-res" data-live="qrRes"></div>`;
+  const inp = $('#qrQ');
+  inp.addEventListener('input', () => { QR.q = inp.value; qrAtualiza(false); });
+  $('#qrForm').addEventListener('submit', e => { e.preventDefault(); QR.q = inp.value; qrAtualiza(true); inp.blur(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.value = ''; QR.q = ''; qrAtualiza(true); } });
+  $('#qrBanco').onchange = e => { QR.banco = e.target.value; salvaQR(); vInicio(); };
+  $('#qrConv').onchange = e => { QR.conv = e.target.value; salvaQR(); vInicio(); };
+  LIVE.qrRes($('[data-live="qrRes"]'));
+  if (matchMedia('(min-width: 760px)').matches) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
   setTimeout(mostrarPopupRecados, 300);
 }
 LIVE.homeTiles = el => {
@@ -1762,7 +2014,8 @@ const emptyBase = () => S.noDb ? '<div class="empty"><b>Sua sessão expirou.</b>
 
 /* ---------- Busca ---------- */
 let searchQ = '', searchBank = '';
-function vBusca() {
+function vBusca() { if (searchQ.trim()) { QR.q = searchQ; salvaQR(); } location.replace('#inicio'); }
+function vTrechos() {
   const q = searchQ;
   if (!q.trim()) { view().innerHTML = `<div class="page-head"><div><div class="eyebrow">Busca na base</div><h1>O que você procura?</h1><p>Digite no campo de busca no topo: uma regra, um código (ex.: 1178, HW), um banco ou uma situação.</p></div></div>`; return; }
   const hits = search(q, { banco: searchBank, limit: 40 });
@@ -2473,6 +2726,8 @@ function vBanco(sl) {
     <div class="page-head"><div><div class="eyebrow"><a href="#bancos" style="text-decoration:none">Bancos</a></div><h1>${esc(b.nome)}</h1><p>${b.docs} documentos · ${b.trats} tratativas</p></div>
       <div class="row"><button class="btn btn-primary" type="button" data-act="askBank" data-b="${esc(b.nome)}">${svg('chat', 16)} Perguntar sobre o ${esc(b.nome)}</button>${docsDoRoteiro(b.nome, '').length ? `<button class="btn" type="button" data-act="baixarPdf" data-ids="${esc(docsDoRoteiro(b.nome, '').join(','))}" data-t="${esc('Roteiro ' + b.nome)}">${svg('book', 16)} Baixar roteiro em PDF</button>` : ''}<a class="btn" href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">${svg('plus', 16)} Adicionar material</a></div></div>
     ${(() => { const ls = docs.filter(([, d]) => d.status !== 'substituido' && d.status !== 'arquivado').flatMap(([, d]) => linksSite(d)); return ls.length ? `<section class="panel" style="margin-bottom:14px"><div class="small muted" style="margin-bottom:8px">Sites de apoio do ${esc(b.nome)} (abrem em nova aba)</div><div class="row" style="gap:8px;flex-wrap:wrap">${botoesSite(ls)}</div></section>` : ''; })()}
+    <form class="qr-box qr-box-sm" onsubmit="event.preventDefault()" style="margin-bottom:10px">${svg('search', 18)}<input type="search" enterkeyhint="search" placeholder="Consultar regra do ${esc(b.nome)} (ex.: idade, portabilidade, pendência)" aria-label="Consultar regra do banco"><button class="btn btn-primary btn-sm" type="submit" data-act="qrNoBanco" data-b="${esc(b.nome)}">Consultar</button></form>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:14px"><span class="small muted">Ver regras por convênio:</span>${convs.map(cv => `<button type="button" class="chip chip-btn" data-act="qrNoBanco" data-b="${esc(b.nome)}" data-c="${esc(cv === 'Geral' ? '' : cv)}">${esc(cv)}</button>`).join('')}</div>
     <div class="grid2" style="align-items:start">
       <div class="stack">${convs.map(cv => `<section class="panel">${(() => { const ors = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.arquivoOriginal?.caminho); return ors.length ? `<div class="row" style="margin-bottom:10px">${ors.map(([, d]) => botaoOriginal(d, 'Original: ' + (d.arquivoOriginal.nome || 'PDF'), 'btn btn-sm btn-primary')).join('')}</div>` : ''; })()}<div class="panel-head"><h2>${esc(cv)}</h2>${(() => { const ids = docs.filter(([, d]) => (d.convenio || 'Geral') === cv && d.status !== 'substituido' && d.status !== 'arquivado' && d.tipo !== 'Matriz').map(([id]) => id); return ids.length ? `<button class="btn btn-sm btn-ghost" type="button" data-act="baixarPdf" data-ids="${esc(ids.join(','))}" data-t="${esc('Roteiro ' + b.nome + (cv !== 'Geral' ? ' – ' + cv : ''))}">${svg('book', 14)} PDF</button>` : ''; })()}</div><div class="list">${docs.filter(([, d]) => (d.convenio || 'Geral') === cv).map(([id, d]) => `<a class="li" href="#documento-${esc(id)}"><div class="li-main"><div class="li-title">${esc(d.titulo)}</div><div class="li-sub">${esc(d.tipo)} · ${(d.trechos || []).length} trechos${d.atualizadoEm ? ' · ' + esc(fmtDate(d.atualizadoEm)) : ''}</div></div><div class="row">${docBadges(d)}</div></a>`).join('')}</div></section>`).join('') || `<div class="empty">Nenhum roteiro do ${esc(b.nome)} na base ainda. <a href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">Adicionar material</a>.</div>`}</div>
       <div class="stack">
@@ -3628,7 +3883,15 @@ function confirmModal(text, okLabel, fn) {
    ========================================================= */
 const ACT = {
   askExample: el => startQuestion(el.textContent),
-  focusSearch: () => { closeSide(); if (document.body.classList.contains('is-home')) { searchQ = ''; location.hash = 'busca'; } setTimeout(() => { window.scrollTo(0, 0); $('#topq').focus(); }, 60); },
+  focusSearch: () => { closeSide(); const foco = () => { window.scrollTo(0, 0); $('#qrQ')?.focus(); }; if (currentRoute !== 'inicio') { location.hash = 'inicio'; setTimeout(foco, 120); } else foco(); },
+  qrCopiar: async el => { try { await navigator.clipboard.writeText(QR_COPIA[+el.dataset.i] || ''); toast('Regra copiada'); } catch { toast('Não foi possível copiar nesta visualização.'); } },
+  qrEx: el => { QR.q = el.dataset.q; QR.cat = ''; salvaQR(); vInicio(); },
+  qrCat: el => { QR.cat = QR.cat === el.dataset.c ? '' : el.dataset.c; salvaQR(); vInicio(); },
+  qrLimpar: () => { QR.banco = ''; QR.conv = ''; QR.cat = ''; salvaQR(); vInicio(); },
+  qrLimparQ: () => { QR.q = ''; salvaQR(); vInicio(); },
+  qrAsk: () => { const q = QR.q.trim(); if (!q) return; if (QR.banco) S.chat.ctx.banco = QR.banco; startQuestion(q); },
+  qrTodos: () => { searchQ = [QR.q, qrCat(QR.cat)?.[1] || ''].join(' ').trim(); searchBank = QR.banco; },
+  qrNoBanco: el => { const v = el.closest('form')?.querySelector('input')?.value.trim() || ''; QR.banco = el.dataset.b; QR.conv = el.dataset.c || ''; QR.q = v; QR.cat = ''; salvaQR(); location.hash = 'inicio'; },
   openSide: () => $('#side').classList.add('open'),
   toSearch: el => { searchQ = el.dataset.q; $('#topq').value = searchQ; },
   askFromSearch: () => { S.chat.ctx.banco = searchBank; startQuestion(searchQ); },
@@ -3690,7 +3953,7 @@ const ACT = {
   editTrecho: el => {
     const id = el.dataset.id, i = +el.dataset.idx, d = S.docs.get(id), t = d.trechos[i];
     openModal(`<h2>Editar trecho</h2><div class="field"><label for="etS">Título</label><input id="etS" value="${esc(t.secao)}"></div><div class="field"><label for="etT">Texto</label><textarea id="etT" style="min-height:280px">${esc(t.texto)}</textarea></div><div class="modal-foot"><button class="btn" type="button" data-act="closeModal">Cancelar</button><button class="btn btn-primary" type="button" id="etSave">Salvar</button></div>`);
-    $('#etSave').onclick = async () => { const tr = structuredClone(d.trechos); tr[i] = { ...tr[i], secao: $('#etS').value.trim(), texto: $('#etT').value.trim() }; if (await write(() => S.db.doc('docs/' + id).update({ trechos: tr }), 'Trecho atualizado')) closeModal(); };
+    $('#etSave').onclick = async () => { const tr = structuredClone(d.trechos); tr[i] = { ...tr[i], secao: $('#etS').value.trim(), texto: $('#etT').value.trim(), atualizadoEm: new Date().toISOString().slice(0, 10) }; if (await write(() => S.db.doc('docs/' + id).update({ trechos: tr }), 'Trecho atualizado')) closeModal(); };
   },
   delTrecho: el => confirmModal('Excluir este trecho?', 'Excluir', async () => { const id = el.dataset.id, d = S.docs.get(id); const tr = structuredClone(d.trechos); tr.splice(+el.dataset.idx, 1); await write(() => S.db.doc('docs/' + id).update({ trechos: tr }), 'Trecho excluído'); }),
   ingTab: el => { view()._keep?.(); S.ingest.tab = el.dataset.v; vAdicionar(); },
@@ -3725,10 +3988,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side')
 const topq = $('#topq');
 let tqT;
 topq.addEventListener('input', () => { clearTimeout(tqT); tqT = setTimeout(() => {
-  searchQ = topq.value.trim(); searchBank = '';
-  if (searchQ.length >= 2) { if (location.hash !== '#busca') location.hash = 'busca'; else vBusca(); }
+  const v = topq.value.trim();
+  if (v.length >= 2) { QR.q = v; salvaQR(); if (currentRoute !== 'inicio') { location.hash = 'inicio'; setTimeout(() => { const i = $('#qrQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 80); } }
 }, 180); });
-topq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); searchQ = topq.value.trim(); if (searchQ) { if (location.hash !== '#busca') location.hash = 'busca'; else vBusca(); } } });
+topq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = topq.value.trim(); if (v) { QR.q = v; salvaQR(); if (currentRoute !== 'inicio') location.hash = 'inicio'; else vInicio(); } } });
 window.addEventListener('hashchange', route);
 
 /* =========================================================
