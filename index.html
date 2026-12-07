@@ -971,11 +971,11 @@ function updateCtx(ctx, q) {
 
 /* ---- Cache de respostas (mesma pergunta + mesmo contexto + mesma base) ---- */
 const dataVer = () => `${S.docs.size}:${S.trats.size}:${[...S.docs.values()].reduce((m, d) => Math.max(m, Date.parse(d.criadoEm) || 0), 0)}:${[...S.trats.values()].reduce((m, t) => Math.max(m, Date.parse(t.atualizadoEm || t.criadoEm) || 0), 0)}`;
-function cacheGet(k) { const c = LS.get('ansCache6', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
+function cacheGet(k) { const c = LS.get('ansCache7', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
 function cachePut(k, v) {
-  const c = LS.get('ansCache6', {}); c[k] = { t: Date.now(), v };
+  const c = LS.get('ansCache7', {}); c[k] = { t: Date.now(), v };
   Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(40).forEach(x => delete c[x]);
-  LS.set('ansCache6', c);
+  LS.set('ansCache7', c);
 }
 
 function linhasSemIA(it, q, max) {
@@ -1443,12 +1443,19 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
     const nomes = [...ci.porBanco].filter(([, v]) => v.cabe).map(([n]) => n);
     if (nomes.length && /\bnenhum\b/i.test(answer.resposta)) answer.resposta = `${nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes.at(-1) + ' atendem' : nomes[0] + ' atende'} cliente de ${ci.idade} anos.`;
   }
+  // Pergunta com idade: banco "sem idade informada" não responde a pergunta, sai da lista.
+  if (ci && answer.porBanco.length > 1) {
+    const semIdade = b => /sem (restri[cç][aã]o de )?idade informada|idade n[aã]o ([eé] |est[aá] )?informada|idade n[aã]o tem limite informado|n[aã]o tem limite de idade informado|n[aã]o informa (a )?idade|sem informa[cç][aã]o de idade/i.test(b.texto || '');
+    if (answer.porBanco.some(b => !semIdade(b))) answer.porBanco = answer.porBanco.filter(b => !semIdade(b));
+  }
   // Matriz: banco em que a idade cabe e que a IA esqueceu de listar entra com a faixa da matriz.
   if (ci) {
     const tem = n => answer.porBanco.some(b => norm(b.banco).includes(norm(n)) || norm(n).includes(norm(b.banco)));
     const faltam = [...ci.porBanco].filter(([n, v]) => v.cabe && srcMap.get(v.sid)?.tipo === 'Matriz' && !tem(n));
     if (faltam.length && answer.porBanco.length + faltam.length > 1) {
-      for (const [n, v] of faltam) answer.porBanco.push({ banco: n, texto: 'Idade: ' + v.linha.replace(/^\s*idade\s*:\s*/i, ''), fontes: [v.sid], origem: 'roteiro' });
+      const resumoMx = v => { const t = String(srcMap.get(v.sid)?.texto || '').split('\n').slice(1).filter(l => l.trim() && !/^\(matriz atualizada/i.test(l.trim()) && !/:\s*(-|não informado)\s*$/i.test(l) && !/^\s*(fonte|origem)[^:]{0,15}:/i.test(l)).map(l => l.trim()).join(' · ');
+        return (t || 'Idade: ' + v.linha.replace(/^\s*idade\s*:\s*/i, '')).slice(0, 320); };
+      for (const [n, v] of faltam) answer.porBanco.push({ banco: n, texto: resumoMx(v), fontes: [v.sid], origem: 'roteiro' });
       const nomes = answer.porBanco.map(b => b.banco);
       answer.resposta = `${nomes.length} bancos atendem cliente de ${ci.idade} anos: ${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}.`;
     }
