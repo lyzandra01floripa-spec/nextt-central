@@ -540,6 +540,7 @@ function stem(t) {
   if (t.length > 3 && t.endsWith('s') && !t.endsWith('ss')) return t.slice(0, -1);
   return t;
 }
+const ANUENCIA_DOC = 'regra-geral-anuencia-portabilidade-inss';
 const toks = s => norm(s).split(/[^a-z0-9]+/).filter(t => t && (t.length > 1 || /\d/.test(t)) && !STOP.has(t)).map(stem);
 const SYN = {
   port: ['portabilidade'], portab: ['portabilidade'], refin: ['refinanciamento'], refi: ['refinanciamento'], refinanc: ['refinanciamento'],
@@ -909,6 +910,7 @@ REGRAS
 - Entenda a pergunta: "benefício 92" ou "espécie 92" é a espécie do INSS; "porta"/"portar" = portabilidade; "refin" = refinanciamento; "novo" = contrato novo / margem livre; "pega"/"aceita"/"faz"/"trabalha com" = o banco aceita aquilo.
 - FGTS: "adianta FGTS"/"antecipa FGTS" = antecipação do saque-aniversário. Cada saque-aniversário antecipado é uma parcela (um ano). "Encaixa/encaixe/cabe só 1 saque", "só 1 parcela", "só 1 ano" = o cliente tem saldo para antecipar apenas 1 saque, então a pergunta é quais bancos operam com 1 parcela.
 - PORTABILIDADE (quadros "Portabilidade INSS/SIAPE <banco>"): "Parcelas pagas exigidas" = quantas parcelas o cliente precisa ter pago no BANCO DE ORIGEM (onde está o contrato hoje) para portar para aquele banco; "Bancos impedidos" = bancos de origem que aquele banco NÃO porta. Responda de forma objetiva: porta ou não porta, quantas pagas exige, se faz port pura ou só com refin, e o mínimo (parcela/saldo/troco) só se perguntarem. Uma linha BANCO por banco que FAZ. Não explique o quadro, não repita definições.
+- ANUÊNCIA NA PORTABILIDADE INSS (regra geral de todos os bancos, desde 04/12/2026): depois que vier a NU do contrato de portabilidade, o cliente precisa anuir no Meu INSS, contrato por contrato, e isso acontece ANTES de a portabilidade ir para a CIP. Em toda resposta sobre portabilidade INSS (porta?, quais bancos portam, como fazer, status da port), inclua uma linha ATENCAO lembrando isso, citando a fonte de anuência se ela estiver nas fontes.
 - Perguntas com número (quantidade de saques/parcelas, idade, valor, prazo, anos de benefício): confira BANCO POR BANCO a faixa de cada fonte (ex.: "de 18 até 80 anos" → 72 cabe; "até 69 anos" → 72 não cabe) e escreva uma linha BANCO para cada banco em que o número cabe, com a faixa dele. Só depois escreva o resumo em RESPOSTA. Nunca diga "nenhum banco" sem ter conferido cada fonte. "De 1 a 5" inclui 1. "Até 5 parcelas" também inclui 1, mas se o material não diz o mínimo, diga isso numa frase curta ("o material só fala o máximo"). Mínimo/máximo de valor e idade também contam.
 - Não acrescente nenhum detalhe que não esteja escrito na fonte (aplicativo, nome de pessoa, valor, prazo, telefone, motivo). Se a fonte diz "grupo", diga "grupo", sem inventar onde fica.
 - Use SOMENTE as fontes numeradas ([T#] = roteiro/documento, [C#] = tratativa registrada). Nunca invente regra, valor, prazo, código, banco aceito ou procedimento.
@@ -971,11 +973,11 @@ function updateCtx(ctx, q) {
 
 /* ---- Cache de respostas (mesma pergunta + mesmo contexto + mesma base) ---- */
 const dataVer = () => `${S.docs.size}:${S.trats.size}:${[...S.docs.values()].reduce((m, d) => Math.max(m, Date.parse(d.criadoEm) || 0), 0)}:${[...S.trats.values()].reduce((m, t) => Math.max(m, Date.parse(t.atualizadoEm || t.criadoEm) || 0), 0)}`;
-function cacheGet(k) { const c = LS.get('ansCache7', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
+function cacheGet(k) { const c = LS.get('ansCache8', {}); const e = c[k]; return e && Date.now() - e.t < 864e5 ? e.v : null; }
 function cachePut(k, v) {
-  const c = LS.get('ansCache7', {}); c[k] = { t: Date.now(), v };
+  const c = LS.get('ansCache8', {}); c[k] = { t: Date.now(), v };
   Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(40).forEach(x => delete c[x]);
-  LS.set('ansCache7', c);
+  LS.set('ansCache8', c);
 }
 
 function linhasSemIA(it, q, max) {
@@ -1209,6 +1211,13 @@ function respostaCodigo(cc, add) {
   if (cc.achados.length === 1) { const a = cc.achados[0]; return `RESPOSTA: No ${a.it.banco}, o código ${cc.cod} quer dizer — ${a.texto.replace(/^c[óo]digo\s+\w+:\s*/i, '')} [${sid(a.it)}]`; }
   return [`RESPOSTA: O código ${cc.cod} aparece no material de ${cc.achados.length} bancos:`, ...cc.achados.map(a => `BANCO: ${a.it.banco} | ${a.texto.replace(/^c[óo]digo\s+\w+:\s*/i, '')} [${sid(a.it)}]`)].join('\n');
 }
+// Portabilidade INSS (desde 04/12/2026): anuência do cliente no Meu INSS depois da NU, contrato por contrato, antes da CIP.
+function linhaAnuencia(add) {
+  const it = S.index?.items.find(x => x.docId === ANUENCIA_DOC);
+  if (!it) return '';
+  const s = add(it) || [...(S._srcMapAtual?.values() || [])].find(x => x.key === it.key);
+  return `ATENCAO: Portabilidade INSS tem anuência (todos os bancos, desde 04/12/2026): depois que vier a NU, o cliente precisa anuir no Meu INSS, contrato por contrato, antes de a portabilidade ir para a CIP. Oriente o cliente e mantenha o benefício desbloqueado. [${s?.sid || ''}]`;
+}
 function respostaPortabilidade(cp, add) {
   const sidDe = q => { const it = q.itens[0]; const s = add(it) || [...S._srcMapAtual.values()].find(x => x.key === it.key); return s?.sid || ''; };
   if (cp.resumo) {
@@ -1310,6 +1319,11 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
     const ja = new Set(hitsT.map(h => h.it.key));
     hitsT = [...hitsT, ...search(rq, { kinds: ['T'], limit: 60 }).filter(h => !h.it.banco && !ja.has(h.it.key)).slice(0, 2)];
   }
+  // Pergunta de portabilidade: a regra geral de anuência (INSS) sempre vai junto nas fontes.
+  if (/\bport|\banu[eê]n|\bcip\b|compra\w* (a |as )?(divida|parcela|contrato)/.test(norm(question)) && !/\bsiape\b/.test(norm(question))) {
+    const it = S.index?.items.find(x => x.docId === ANUENCIA_DOC);
+    if (it && !hitsT.some(h => h.it.key === it.key)) hitsT = [...hitsT, { it, score: 0 }];
+  }
   const hitsC = search(rq, { banco: filterBank, kinds: ['C'], limit: kind === 'tratativa' ? 6 : 3 });
   // Trechos inteiramente suspensos: só entram quando a pergunta é sobre um banco específico (para poder dizer "está suspenso").
   const hitsS = filterBank ? search(rq, { banco: filterBank, kinds: ['T'], suspensos: true, limit: 10 }).filter(h => h.it.suspenso).slice(0, 3) : [];
@@ -1381,7 +1395,11 @@ async function runAssistant({ question, kind = 'chat', ctx = {}, image = null, i
     const cp = conferirPortabilidade(question);
     if (cp && cp.linhas.length) {
       S._srcMapAtual = srcMap;
-      const answer = buildAnswer(respostaPortabilidade(cp, add), srcMap, true, question);
+      const temInss = cp.conv === 'INSS' || cp.linhas.some(l => l.conv === 'INSS');
+      const anu = temInss ? linhaAnuencia(add) : '';
+      let txt = respostaPortabilidade(cp, add);
+      if (anu) txt = /\nSUGESTAO:/.test(txt) ? txt.replace(/\nSUGESTAO:/, '\n' + anu + '\nSUGESTAO:') : txt + '\n' + anu;
+      const answer = buildAnswer(txt, srcMap, true, question);
       if (answer.status === 'interpretacao') answer.status = 'confirmada';
       return { answer, fontes: numbered(answer), imgText: '' };
     }
@@ -1684,6 +1702,7 @@ function vInicio() {
       <p class="sub">${greet()}. Tire suas dúvidas sobre roteiros, regras e procedimentos dos bancos, com a fonte de cada resposta.</p>
       <a class="orb" href="#assistente" aria-label="Abrir a assistente"><img src="assistente.png" alt="" width="136" height="136"></a>
       <div class="orb-label">Fale com a assistente</div>
+      ${S.docs.has(ANUENCIA_DOC) ? `<div class="note note-warn" style="max-width:620px;margin:6px auto 14px;text-align:left"><strong>Novidade: portabilidade INSS agora tem anuência</strong> (desde 04/12/2026, todos os bancos). Depois que vier a NU, o cliente precisa anuir no Meu INSS, contrato por contrato, antes de a portabilidade ir para a CIP. <a href="#documento-${ANUENCIA_DOC}">Ver a regra completa</a></div>` : ''}
       <form class="welcome-ask" id="homeAsk">
         <input id="homeQ" type="text" autocomplete="off" placeholder="Ou escreva sua dúvida aqui…" aria-label="Sua dúvida">
         <button type="submit" aria-label="Perguntar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
