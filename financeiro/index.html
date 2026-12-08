@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="mf-build" content="mxf46kvy">
+<meta name="mf-build" content="mxf4flyk">
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){try{var b='mxf46kvy';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){try{var b='mxf4flyk';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Finanças nossas</title>
@@ -165,11 +165,29 @@ table.gm tr.sel td{background:var(--soft);font-weight:700}
 .marca{display:flex;align-items:center;gap:10px;font-family:"Dancing Script",cursive;font-size:24px;font-weight:700;letter-spacing:0;white-space:nowrap}
 .av{border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 2px #f08a3c}
 .topn{display:flex;align-items:center;gap:8px;font-family:"Dancing Script",cursive;font-size:24px}
-.festa{position:relative;margin:28px 0 4px;border-radius:20px;overflow:hidden;box-shadow:0 14px 40px -14px rgba(200,40,40,.5)}
+.festa{position:relative;margin:28px 0 4px;max-width:600px;border-radius:20px;overflow:hidden;box-shadow:0 14px 40px -14px rgba(200,40,40,.5)}
 .festa img{display:block;width:100%;height:auto}
 .festa figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
 .festa figcaption b{font-size:clamp(20px,4vw,28px);font-weight:800}
 .festa figcaption span{font-size:15px;opacity:.92}
+details.mais{margin:6px 0 0}
+details.mais>summary{cursor:pointer;list-style:none;padding:12px 0;font-weight:700;color:var(--mut);display:flex;align-items:center;gap:8px}
+details.mais>summary::-webkit-details-marker{display:none}
+details.mais>summary::before{content:"›";display:inline-block;transition:transform .15s;font-size:20px;line-height:1}
+details.mais[open]>summary::before{transform:rotate(90deg)}
+details.mais>summary small{font-weight:600;font-size:13px}
+details.solto{border-top:1px solid var(--line);margin-top:22px}
+.cxc .dd small{display:block;font-size:10px;font-weight:700;text-transform:uppercase;line-height:1;margin-top:1px}
+.cxc .dd{line-height:1.05;text-align:center}
+.mesh{font-size:15px;margin:16px 0 4px}
+.mesh small{color:var(--mut);font-weight:600;margin-left:6px}
+.cx h3 small{font-weight:600;color:var(--mut);font-size:13px;margin-left:6px}
+.cxl small{color:var(--mut);font-size:12px;display:block;line-height:1.2}
+.cxl.tot b{font-size:clamp(22px,7vw,28px)}
+.cxl>span{min-width:0}
+.cxc .mini.pg{background:transparent;color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent)}
+.cxc .mini.pg:hover{background:var(--green);color:#fff}
+details.falta>summary{color:var(--ink);font-size:16px}
 .carro{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
 .prog{height:18px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 4px}
 .prog i{display:block;height:100%;background:var(--blue)}
@@ -238,9 +256,8 @@ const CATS = [
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 const FORMAS = ['Pix', 'Boleto', 'Débito automático', 'Cartão de crédito', 'Fatura do cartão', 'Dinheiro', 'Transferência'];
 const ROTAS = [
-  ['painel', 'Resumo do mês'], ['vencimentos', 'Próximos vencimentos'],
-  ['g', 'Contas'], ['nubank', 'Nubank'], ['cartao-lyz', 'Cartão Lyz / Meus Débitos'], ['mercado-livre', 'Mercado Livre'], ['mensais', 'Contas mensais'], ['carro', 'Financiamento do carro'], ['outros', 'Outras contas'],
-  ['g', 'Dinheiro'], ['recebimentos', 'Recebimentos'], ['historico', 'Histórico'], ['pesquisa', 'Pesquisar contas'],
+  ['painel', 'Resumo do mês'], ['vencimentos', 'Contas a pagar'],
+  ['pesquisa', 'Todas as contas'], ['recebimentos', 'Recebimentos'], ['historico', 'Histórico'],
 ];
 
 const S = { contas: [], recs: [], hist: [], pessoas: [], eu: null, convite: null, conviteToken: '', pronto: false, semDb: false, demo: false, mes: hoje().slice(0, 7), sub: {} };
@@ -396,6 +413,12 @@ function gastosPorMes() {
 
 /* ---------- Páginas ---------- */
 const P = {};
+const abre = (k, pad) => ((S.sub.abre || {})[k] ?? pad) ? 'open' : '';
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.abre; if (k) (S.sub.abre ||= {})[k] = e.target.open; }, true);
+const valCx = c => donoDe(c) === 'Duas' ? metade(c.valor) : c.valor;
+const linhaCx = c => `<li class="${prazo(c)}${c.pago ? ' ok' : ''}"><span class="dd">${+c.venc.slice(8)}</span>
+  <button class="nm" type="button" data-edit="${esc(c.id)}">${esc(c.nome)}<small>${esc([c.parcelas > 1 ? `${c.parcela}/${c.parcelas}` : '', donoDe(c) === 'Duas' ? `metade de ${R(c.valor)}` : '', status(c) === 'vencido' ? 'atrasada' : ''].filter(Boolean).join(' · '))}</small></button>
+  <b>${R(valCx(c))}</b>${c.pago ? `<button class="lk pgok" type="button" data-desf="${esc(c.id)}" title="Desfazer pagamento">✓</button>` : `<button class="mini pg" type="button" data-pagar="${esc(c.id)}">Pagar</button>`}</li>`;
 P.painel = () => {
   const m = S.mes, mesN = MES[+m.slice(5, 7) - 1];
   const val = c => donoDe(c) === 'Duas' ? metade(c.valor) : c.valor;
@@ -404,23 +427,22 @@ P.painel = () => {
     const deb = contas.reduce((s, c) => s + val(c), 0), pago = contas.filter(c => c.pago).reduce((s, c) => s + val(c), 0);
     const ganhos = S.recs.filter(r => donoDe(r) === d.id && r.data.slice(0, 7) === m).sort((a, b) => a.data.localeCompare(b.data));
     const ganha = ganhos.reduce((s, r) => s + r.valor, 0), sobra = ganha - deb;
+    const abertas = contas.filter(c => !c.pago), pagas = contas.filter(c => c.pago), aRec = ganhos.filter(r => r.previsto).reduce((s, r) => s + r.valor, 0);
     return `<section class="cx" style="--c:${d.cor}">
       <div class="cxh"><h2>${esc(d.nome)}</h2>${d.id === S.eu?.nome ? '<span class="chip pago">você</span>' : ''}</div>
-      <div class="cxl"><span>Ganha em ${mesN}</span><b class="pos">${R(ganha)}</b></div>
-      ${ganhos.length ? `<div class="cxg">${ganhos.map(r => `<span>${esc(r.desc)} ${R(r.valor)}${r.previsto ? ' <em>(a receber)</em>' : ''} <button class="lk" type="button" data-rexc="${esc(r.id)}" aria-label="Excluir ${esc(r.desc)}">×</button></span>`).join('')}</div>` : ''}
-      <div class="cxl"><span>Débitos de ${mesN}</span><b class="neg">${R(deb)}</b></div>
-      <div class="cxl tot"><span>${sobra >= 0 ? 'Sobra' : 'Falta'}</span><b class="${sobra >= 0 ? 'pos' : 'neg'}">${R(Math.abs(sobra))}</b></div>
-      <div class="cxa"><button class="btn ok" type="button" data-ganho="${d.id}">+ Ganho</button><button class="btn sec" type="button" data-nova="" data-dono="${d.id}">+ Conta</button></div>
-      <h3>O que tem que pagar em ${mesN}<small>pago ${R(pago)} · falta ${R(deb - pago)}</small></h3>
-      ${contas.length ? `<ul class="cxc">${contas.map(c => `<li class="${prazo(c)}${c.pago ? ' ok' : ''}"><span class="dd">${+c.venc.slice(8)}</span>
-        <button class="nm" type="button" data-edit="${esc(c.id)}">${esc(c.nome)}<small>${esc([c.parcelas > 1 ? `parcela ${c.parcela}/${c.parcelas}` : '', donoDe(c) === 'Duas' ? `metade de ${R(c.valor)}` : '', status(c) === 'vencido' ? 'vencida' : ''].filter(Boolean).join(' · '))}</small></button>
-        <b>${R(val(c))}</b>${c.pago ? `<button class="lk pgok" type="button" data-desf="${esc(c.id)}" title="Desfazer pagamento">✓ pago</button>` : `<button class="mini pg" type="button" data-pagar="${esc(c.id)}">Pagar</button>`}</li>`).join('')}</ul>` : '<div class="vazio">Nada para pagar neste mês.</div>'}
+      <div class="cxl"><span>Ganha${aRec ? ` <small>(${R(aRec)} a receber)</small>` : ''}</span><b class="pos">${R(ganha)}</b></div>
+      <div class="cxl"><span>Débitos</span><b class="neg">${R(deb)}</b></div>
+      <div class="cxl tot"><span>Saldo do mês <small>ganhos − débitos</small></span><b class="${sobra >= 0 ? 'pos' : 'neg'}">${sobra < 0 ? '−' : ''}${R(Math.abs(sobra))}</b></div>
+      ${abertas.length ? `<details class="mais falta" data-abre="falta-${d.id}" ${abre('falta-' + d.id, abertas.length <= 6)}><summary>Falta pagar <small>${abertas.length} conta${abertas.length > 1 ? 's' : ''} · ${R(deb - pago)}</small></summary><ul class="cxc">${abertas.map(linhaCx).join('')}</ul></details>`
+        : `<h3>${contas.length ? '<span class="pos">Tudo pago este mês ✓</span>' : 'Nenhuma conta neste mês'}</h3>`}
+      ${pagas.length ? `<details class="mais" data-abre="pagas-${d.id}" ${abre('pagas-' + d.id, false)}><summary>Já pagas <small>${pagas.length} · ${R(pago)}</small></summary><ul class="cxc">${pagas.map(linhaCx).join('')}</ul></details>` : ''}
+      <div class="cxa"><button class="btn sec" type="button" data-ganho="${d.id}">+ Ganho</button><button class="btn sec" type="button" data-nova="" data-dono="${d.id}">+ Conta</button></div>
     </section>`;
   };
-  return `<div class="cab"><div><h1>Resumo do mês</h1><p class="sub">Quanto cada uma ganha, quanto deve e o que tem que pagar.</p></div>
+  return `<div class="cab"><div><h1>Resumo do mês</h1></div>
     <div class="filtros" style="margin:0"><button class="mini" type="button" data-mesnav="-1" aria-label="Mês anterior">‹</button>${selMes('pMes', m, false)}<button class="mini" type="button" data-mesnav="1" aria-label="Próximo mês">›</button></div></div>
     <div class="cxs2">${caixa(DONO.Lyzandra)}${caixa(DONO.Rafa)}</div>
-    ${gastosPorMes()}`;
+    <details class="mais solto" data-abre="meses" ${abre('meses', false)}><summary>Ver débitos de cada uma, mês a mês</summary>${gastosPorMes()}</details>`;
 };
 function abrirGanho(dono) {
   const dlg = $('#dlg'), m = S.mes, dataPad = m === hoje().slice(0, 7) ? hoje() : m + '-05';
@@ -451,13 +473,25 @@ function listaVenc(lista, vazio) {
     <div class="r">${R(c.valor)}<br>${c.pago ? chip(c) : `<button class="mini pg" type="button" data-pagar="${esc(c.id)}">Marcar como pago</button>`}</div></div>`; }).join('');
 }
 P.vencimentos = () => {
-  const h = hoje(), ab = S.contas.filter(c => !c.pago).sort(ordem);
-  const venc = ab.filter(c => c.venc < h), hj = ab.filter(c => c.venc === h), sete = ab.filter(c => c.venc > h && c.venc <= somaDias(h, 7)), depois = ab.filter(c => c.venc > somaDias(h, 7));
-  const pagas = S.contas.filter(c => c.pago && !c.anterior).sort((a, b) => String(b.pagoEm).localeCompare(String(a.pagoEm))).slice(0, 15);
-  const bloco = (tit, cls, l, vz) => `<section class="grupo"><h2>${tit} <span class="chip ${cls}">${l.length} · ${R(l.reduce((s, c) => s + c.valor, 0))}</span></h2>${tabela(l, { vazio: vz })}</section>`;
-  return `<div class="cab"><div><h1>Próximos vencimentos</h1><p class="sub">Hoje é ${dBR(h)}.</p></div></div>
-    ${bloco('Vencidas', 'vencido', venc, 'Nenhuma conta vencida.')}${bloco('Vencem hoje', 'pendente', hj, 'Nada vence hoje.')}${bloco('Próximos 7 dias', 'pendente', sete, 'Nada vence nos próximos 7 dias.')}
-    ${bloco('Mais adiante', '', depois, 'Nada mais adiante.')}<section class="grupo"><figure class="festa"><img src="pagas.jpg" alt="Desenho da Lyzandra e da Rafaela fazendo joinha e batendo as mãos" width="942" height="612" loading="lazy"><figcaption><b>Contas pagas ✓</b><span>${pagas.length} pagamento(s) recente(s) · ${R(pagas.reduce((s, c) => s + c.valor, 0))}</span></figcaption></figure></section>${bloco('Pagas recentemente', 'pago', pagas, 'Nenhum pagamento registrado ainda.')}`;
+  const h = hoje(), ab = S.contas.filter(c => !c.pago).sort(ordem), d7 = somaDias(h, 7), d30 = somaDias(h, 30);
+  const soma = l => l.reduce((s, c) => s + c.valor, 0);
+  const linha = c => { const [, mm, dd] = c.venc.split('-');
+    return `<li class="${prazo(c)}${c.pago ? ' ok' : ''}"><span class="dd">${+dd}<small>${MES[+mm - 1].slice(0, 3)}</small></span>
+    <button class="nm" type="button" data-edit="${esc(c.id)}">${esc(c.nome)}<small>${esc([DONO[donoDe(c)].nome, c.parcelas > 1 ? `${c.parcela}/${c.parcelas}` : ''].filter(Boolean).join(' · '))}</small></button>
+    <b>${R(c.valor)}</b>${c.pago ? `<button class="lk pgok" type="button" data-desf="${esc(c.id)}" title="Desfazer pagamento">✓</button>` : `<button class="mini pg" type="button" data-pagar="${esc(c.id)}">Pagar</button>`}</li>`; };
+  const lista = l => `<ul class="cxc">${l.map(linha).join('')}</ul>`;
+  const bloco = (tit, cls, l) => l.length ? `<section class="grupo"><h2>${tit} <span class="chip ${cls}">${R(soma(l))}</span></h2>${lista(l)}</section>` : '';
+  let corpo = bloco('Atrasadas', 'vencido', ab.filter(c => c.venc < h)) + bloco('Vencem hoje', 'pendente', ab.filter(c => c.venc === h))
+    + bloco('Próximos 7 dias', 'pendente', ab.filter(c => c.venc > h && c.venc <= d7)) + bloco('Até 30 dias', '', ab.filter(c => c.venc > d7 && c.venc <= d30));
+  if (!corpo) corpo = '<div class="vazio">Nada para pagar nos próximos 30 dias 🎉</div>';
+  const depois = ab.filter(c => c.venc > d30), meses = [...new Set(depois.map(c => c.venc.slice(0, 7)))];
+  const pagas = S.contas.filter(c => c.pago && !c.anterior).sort((a, b) => String(b.pagoEm).localeCompare(String(a.pagoEm))).slice(0, 10);
+  return `<div class="cab"><div><h1>Contas a pagar</h1><p class="sub">Hoje é ${dBR(h)}.</p></div></div>
+    ${corpo}
+    ${depois.length ? `<details class="mais solto" data-abre="depois" ${abre('depois', false)}><summary>Mais para frente <small>${depois.length} contas · ${R(soma(depois))}</small></summary>
+      ${meses.map(m => { const l = depois.filter(c => c.venc.slice(0, 7) === m); return `<h3 class="mesh">${mesNome(m)} <small>${R(soma(l))}</small></h3>${lista(l)}`; }).join('')}</details>` : ''}
+    <figure class="festa"><img src="pagas.jpg" alt="Desenho da Lyzandra e da Rafaela fazendo joinha e batendo as mãos" width="942" height="612" loading="lazy"><figcaption><b>Contas pagas ✓</b><span>${pagas.length ? `últimas ${pagas.length} · ${R(soma(pagas))}` : 'nenhuma ainda'}</span></figcaption></figure>
+    ${pagas.length ? `<details class="mais solto" data-abre="ultpagas" ${abre('ultpagas', false)}><summary>Ver as últimas pagas</summary>${lista(pagas)}</details>` : ''}`;
 };
 function paginaCat(ids, titulo, sub, extra = '') {
   const m = S.sub[titulo] ?? '';
@@ -549,7 +583,7 @@ P.pesquisa = () => {
   const f = S.sub.busca || { q: '', cat: '', mes: '', ano: '', st: '', data: '', dono: '' };
   const anos = [...new Set(S.contas.map(c => c.venc.slice(0, 4)))].sort().reverse();
   const l = S.contas.filter(c => (!f.q || (c.nome + ' ' + (c.desc || '')).toLowerCase().includes(f.q.toLowerCase())) && (!f.cat || c.cat === f.cat) && (!f.mes || c.venc.slice(5, 7) === f.mes) && (!f.ano || c.venc.slice(0, 4) === f.ano) && (!f.st || status(c) === f.st) && (!f.data || c.venc === f.data) && (!f.dono || donoDe(c) === f.dono)).sort(ordem);
-  return `<div class="cab"><div><h1>Pesquisar contas</h1><p class="sub">Encontre qualquer conta cadastrada.</p></div></div>
+  return `<div class="cab"><div><h1>Todas as contas</h1><p class="sub">Procure por nome, pessoa, categoria ou mês.</p></div></div>
     <div class="filtros" id="busca">
       <input class="grow" data-k="q" type="search" placeholder="Nome ou descrição" value="${esc(f.q)}" aria-label="Nome">
       <select data-k="cat" aria-label="Categoria"><option value="">Todas as categorias</option>${CATS.map(c => `<option value="${c.id}" ${f.cat === c.id ? 'selected' : ''}>${c.nome}</option>`).join('')}</select>
