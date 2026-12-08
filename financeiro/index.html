@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="mf-build" content="mxexy4gl">
+<meta name="mf-build" content="mxez3cvj">
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){try{var b='mxexy4gl';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){try{var b='mxez3cvj';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Meu Financeiro</title>
@@ -135,6 +135,31 @@ dialog form,.dlgc{padding:20px;display:grid;gap:12px}
 table.gm tbody tr{cursor:pointer}
 table.gm tbody tr:hover{background:var(--soft)}
 table.gm tr.sel td{background:var(--soft);font-weight:700}
+.cxs2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:16px;margin-bottom:8px}
+.cx{border:1px solid var(--line);border-top:6px solid var(--c);border-radius:16px;padding:16px 18px}
+.cxh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.cxh h2{margin:0;font-size:24px;font-weight:800}
+.cxl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
+.cxl b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cxl.tot{border-bottom:0;border-top:2px solid var(--ink)}
+.cxl.tot b{font-size:28px}
+.cxg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);padding:2px 0 6px}
+.cxg em{font-style:normal;color:var(--blue)}
+.cxg .lk{background:none;border:0;color:var(--mut);cursor:pointer;padding:0 4px;font-size:15px}
+.cxa{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+.cx h3{font-size:16px;margin:16px 0 6px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px}
+.cx h3 small{font-weight:600;color:var(--mut);font-size:13px}
+.cxc{list-style:none;margin:0;padding:0}
+.cxc li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.cxc .dd{width:34px;height:34px;border-radius:9px;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:15px}
+.cxc li.vencido .dd{background:var(--red);color:#fff}
+.cxc li.hoje .dd{background:var(--amber);color:#fff}
+.cxc li.ok{opacity:.6}
+.cxc li.ok .dd{background:var(--greenbg);color:var(--green)}
+.cxc .nm{background:none;border:0;padding:0;text-align:left;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.cxc .nm small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.cxc b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cxc .pgok{background:none;border:0;color:var(--green);font-weight:700;cursor:pointer;font-size:13px;white-space:nowrap}
 .carro{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
 .prog{height:18px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 4px}
 .prog i{display:block;height:100%;background:var(--blue)}
@@ -203,7 +228,7 @@ const CATS = [
 const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
 const FORMAS = ['Pix', 'Boleto', 'Débito automático', 'Cartão de crédito', 'Fatura do cartão', 'Dinheiro', 'Transferência'];
 const ROTAS = [
-  ['painel', 'Painel'], ['vencimentos', 'Próximos vencimentos'],
+  ['painel', 'Resumo do mês'], ['vencimentos', 'Próximos vencimentos'],
   ['g', 'Contas'], ['nubank', 'Nubank'], ['cartao-lyz', 'Cartão Lyz / Meus Débitos'], ['mercado-livre', 'Mercado Livre'], ['mensais', 'Contas mensais'], ['carro', 'Financiamento do carro'], ['outros', 'Outras contas'],
   ['g', 'Dinheiro'], ['recebimentos', 'Recebimentos'], ['historico', 'Histórico'], ['pesquisa', 'Pesquisar contas'],
 ];
@@ -329,7 +354,7 @@ const selMes = (id, val, todos = true) => `<select id="${id}" aria-label="Mês">
 function meses() { const set = new Set([S.mes, hoje().slice(0, 7), ...S.contas.map(c => c.venc.slice(0, 7)), ...S.recs.map(r => r.data.slice(0, 7))]); return [...set].sort().reverse(); }
 
 /* ---------- De quem é cada conta ---------- */
-const DONOS = [{ id: 'Lyzandra', nome: 'Lyzandra', tit: 'Contas da Lyzandra', cor: '#0a5cff' }, { id: 'Rafa', nome: 'Rafa', tit: 'Contas da Rafa', cor: '#b65be8' }, { id: 'Duas', nome: 'Das duas', tit: 'Contas das duas', cor: '#0f9d8a' }];
+const DONOS = [{ id: 'Lyzandra', nome: 'Lyzandra', tit: 'Contas da Lyzandra', cor: '#0a5cff' }, { id: 'Rafa', nome: 'Rafaela', tit: 'Contas da Rafaela', cor: '#b65be8' }, { id: 'Duas', nome: 'Das duas', tit: 'Contas das duas', cor: '#0f9d8a' }];
 const DONO = Object.fromEntries(DONOS.map(d => [d.id, d]));
 const donoDe = c => DONO[c.dono] ? c.dono : 'Lyzandra';
 const metade = v => Math.round(v / 2);
@@ -353,8 +378,8 @@ function gastosPorMes() {
   const atual = hoje().slice(0, 7), ms = [];
   for (let k = -3; k <= 6; k++) { const d = new Date(+atual.slice(0, 4), +atual.slice(5, 7) - 1 + k, 1); ms.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); }
   const linhas = ms.map(m => { const l = S.contas.filter(c => c.venc.slice(0, 7) === m); return { m, n: l.length, L: gastoPessoa('Lyzandra', l), Rf: gastoPessoa('Rafa', l), T: l.reduce((s, c) => s + c.valor, 0) }; }).filter(x => x.n || x.m === atual);
-  return `<section><h2>Quanto cada uma gasta por mês</h2><p class="nota" style="margin-bottom:8px">Contas de cada uma + metade das contas das duas, pelo mês de vencimento. Clique num mês para ver os detalhes.</p>
-    <div class="scroll"><table class="gm"><thead><tr><th>Mês</th><th class="n"><i style="background:${DONO.Lyzandra.cor}"></i>Lyzandra</th><th class="n"><i style="background:${DONO.Rafa.cor}"></i>Rafa</th><th class="n">Total do mês</th></tr></thead><tbody>
+  return `<section><h2>Débitos de cada uma, mês a mês</h2><p class="nota" style="margin-bottom:8px">Contas de cada uma + metade das contas das duas. Clique num mês para abrir o resumo dele.</p>
+    <div class="scroll"><table class="gm"><thead><tr><th>Mês</th><th class="n"><i style="background:${DONO.Lyzandra.cor}"></i>Lyzandra</th><th class="n"><i style="background:${DONO.Rafa.cor}"></i>Rafaela</th><th class="n">Total do mês</th></tr></thead><tbody>
     ${linhas.map(x => `<tr class="${x.m === S.mes ? 'sel' : ''}" data-mes="${x.m}"><td>${mesNome(x.m)}${x.m === atual ? ' <span class="chip pendente">agora</span>' : ''}</td><td class="n">${R(x.L)}</td><td class="n">${R(x.Rf)}</td><td class="n"><b>${R(x.T)}</b></td></tr>`).join('')}
     </tbody></table></div></section>`;
 }
@@ -362,30 +387,53 @@ function gastosPorMes() {
 /* ---------- Páginas ---------- */
 const P = {};
 P.painel = () => {
-  const m = S.mes, doMes = S.contas.filter(c => c.venc.slice(0, 7) === m), tm = tot(doMes), tg = tot(S.contas);
-  const recMes = S.recs.filter(r => !r.previsto && r.data.slice(0, 7) === m).reduce((s, r) => s + r.valor, 0);
-  const prox = S.contas.filter(c => !c.pago).sort(ordem).slice(0, 7);
-  const porCat = CATS.map(k => ({ k, t: tot(doMes.filter(c => c.cat === k.id)) })).filter(x => x.t.n);
-  const max = Math.max(1, ...porCat.map(x => x.t.valor));
-  return `<div class="cab"><div><h1>Painel</h1><p class="sub">Tudo calculado a partir das suas contas e recebimentos.</p></div><div class="filtros" style="margin:0">${selMes('pMes', m, false)}</div></div>
-  <div class="cards">
-    <div class="card big"><span>Saldo disponível</span><b>${R(saldo())}</b><small>recebido ${R(recebidoTotal())} − pago ${R(pagoTotal())}</small></div>
-    <div class="card"><span>Quanto ainda preciso pagar</span><b class="amb">${R(tg.aberto)}</b><small>${tg.nPend + tg.nVenc} conta${tg.nPend + tg.nVenc === 1 ? '' : 's'} em aberto · ${R(S.contas.filter(c => !c.pago && c.venc.slice(0, 7) <= hoje().slice(0, 7)).reduce((s, c) => s + c.valor, 0))} até o fim deste mês</small></div>
-    <div class="card"><span>Total vencido</span><b class="${tg.vencido ? 'neg' : ''}">${R(tg.vencido)}</b><small>${tg.nVenc} vencida${tg.nVenc === 1 ? '' : 's'}</small></div>
-    <div class="card"><span>Despesas de ${MES[+m.slice(5, 7) - 1]}</span><b>${R(tm.valor)}</b><small>pago ${R(tm.pago)} · falta ${R(tm.aberto)}</small></div>
-    <div class="card"><span>Dinheiro recebido</span><b class="pos">${R(recebidoTotal())}</b><small>${R(recMes)} em ${MES[+m.slice(5, 7) - 1]}</small></div>
-    <div class="card"><span>A receber</span><b class="blu">${R(aReceber())}</b><small>${S.recs.filter(r => r.previsto).length} lançamento(s) · <a href="#recebimentos" class="blu">ver</a></small></div>
-    <div class="card"><span>Contas cadastradas</span><b>${tg.n}</b><small><span class="pos">${tg.nPago} pagas</span> · ${tg.nPend} pendentes · <span class="neg">${tg.nVenc} vencidas</span></small></div>
-  </div>
-  <h2>Contas de ${mesNome(m)} por pessoa</h2><div class="pessoas">${DONOS.map(d => caixaPessoa(d, m)).join('')}</div>
-  ${gastosPorMes()}
-  <div class="duas"><section><h2>Despesas de ${mesNome(m)} por categoria</h2>
-    <div class="leg"><span><i style="background:var(--green)"></i>Pago</span><span><i style="background:var(--amber)"></i>Pendente</span><span><i style="background:var(--red)"></i>Vencido</span></div>
-    ${porCat.length ? porCat.map(({ k, t }) => `<div class="barra"><a class="nm" href="#${k.id.startsWith('nubank') ? 'nubank' : k.id}" style="color:inherit;text-decoration:none"><i style="background:${k.cor}"></i>${esc(k.nome)}</a>
-      <div class="trk" style="width:${(t.valor / max * 100).toFixed(1)}%"><span class="p" style="flex:${t.pago}"></span><span class="a" style="flex:${t.aberto - t.vencido}"></span><span class="v" style="flex:${t.vencido}"></span></div>
-      <span class="vl">${R(t.valor)}<small>${t.aberto ? 'falta ' + R(t.aberto) : 'tudo pago'}</small></span></div>`).join('') : '<div class="vazio">Nenhuma conta com vencimento neste mês.</div>'}
-  </section><section><h2>Próximos vencimentos</h2>${listaVenc(prox, 'Nenhuma conta em aberto. Tudo em dia.')}<p style="margin:10px 0 0"><a href="#vencimentos" class="blu" style="font-weight:700">Ver todos os vencimentos →</a></p></section></div>`;
+  const m = S.mes, mesN = MES[+m.slice(5, 7) - 1];
+  const val = c => donoDe(c) === 'Duas' ? metade(c.valor) : c.valor;
+  const caixa = d => {
+    const contas = S.contas.filter(c => c.venc.slice(0, 7) === m && (donoDe(c) === d.id || donoDe(c) === 'Duas')).sort(ordem);
+    const deb = contas.reduce((s, c) => s + val(c), 0), pago = contas.filter(c => c.pago).reduce((s, c) => s + val(c), 0);
+    const ganhos = S.recs.filter(r => donoDe(r) === d.id && r.data.slice(0, 7) === m).sort((a, b) => a.data.localeCompare(b.data));
+    const ganha = ganhos.reduce((s, r) => s + r.valor, 0), sobra = ganha - deb;
+    return `<section class="cx" style="--c:${d.cor}">
+      <div class="cxh"><h2>${esc(d.nome)}</h2>${d.id === S.eu?.nome ? '<span class="chip pago">você</span>' : ''}</div>
+      <div class="cxl"><span>Ganha em ${mesN}</span><b class="pos">${R(ganha)}</b></div>
+      ${ganhos.length ? `<div class="cxg">${ganhos.map(r => `<span>${esc(r.desc)} ${R(r.valor)}${r.previsto ? ' <em>(a receber)</em>' : ''} <button class="lk" type="button" data-rexc="${esc(r.id)}" aria-label="Excluir ${esc(r.desc)}">×</button></span>`).join('')}</div>` : ''}
+      <div class="cxl"><span>Débitos de ${mesN}</span><b class="neg">${R(deb)}</b></div>
+      <div class="cxl tot"><span>${sobra >= 0 ? 'Sobra' : 'Falta'}</span><b class="${sobra >= 0 ? 'pos' : 'neg'}">${R(Math.abs(sobra))}</b></div>
+      <div class="cxa"><button class="btn ok" type="button" data-ganho="${d.id}">+ Ganho</button><button class="btn sec" type="button" data-nova="" data-dono="${d.id}">+ Conta</button></div>
+      <h3>O que tem que pagar em ${mesN}<small>pago ${R(pago)} · falta ${R(deb - pago)}</small></h3>
+      ${contas.length ? `<ul class="cxc">${contas.map(c => `<li class="${prazo(c)}${c.pago ? ' ok' : ''}"><span class="dd">${+c.venc.slice(8)}</span>
+        <button class="nm" type="button" data-edit="${esc(c.id)}">${esc(c.nome)}<small>${esc([c.parcelas > 1 ? `parcela ${c.parcela}/${c.parcelas}` : '', donoDe(c) === 'Duas' ? `metade de ${R(c.valor)}` : '', status(c) === 'vencido' ? 'vencida' : ''].filter(Boolean).join(' · '))}</small></button>
+        <b>${R(val(c))}</b>${c.pago ? `<button class="lk pgok" type="button" data-desf="${esc(c.id)}" title="Desfazer pagamento">✓ pago</button>` : `<button class="mini pg" type="button" data-pagar="${esc(c.id)}">Pagar</button>`}</li>`).join('')}</ul>` : '<div class="vazio">Nada para pagar neste mês.</div>'}
+    </section>`;
+  };
+  return `<div class="cab"><div><h1>Resumo do mês</h1><p class="sub">Quanto cada uma ganha, quanto deve e o que tem que pagar.</p></div>
+    <div class="filtros" style="margin:0"><button class="mini" type="button" data-mesnav="-1" aria-label="Mês anterior">‹</button>${selMes('pMes', m, false)}<button class="mini" type="button" data-mesnav="1" aria-label="Próximo mês">›</button></div></div>
+    <div class="cxs2">${caixa(DONO.Lyzandra)}${caixa(DONO.Rafa)}</div>
+    ${gastosPorMes()}`;
 };
+function abrirGanho(dono) {
+  const dlg = $('#dlg'), m = S.mes, dataPad = m === hoje().slice(0, 7) ? hoje() : m + '-05';
+  dlg.innerHTML = `<form id="gForm" novalidate><h2 style="margin:0">Ganho de ${esc(DONO[dono].nome)}</h2><div class="g">
+    <div class="f"><label for="gDesc">O que é</label><input id="gDesc" maxlength="80" placeholder="Ex.: Salário"></div>
+    <div class="f"><label for="gValor">Valor (R$)</label><input id="gValor" inputmode="decimal" placeholder="0,00"></div>
+    <div class="f"><label for="gData">Data</label><input id="gData" type="date" value="${dataPad}"></div></div>
+    <label class="nota" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gJa" ${dataPad <= hoje() ? 'checked' : ''} style="width:18px;height:18px"> Já recebi</label>
+    <label class="nota" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gRep" style="width:18px;height:18px"> Repetir todo mês, por 12 meses (ex.: salário)</label>
+    <p class="err" id="gErr" hidden></p><div class="dfoot"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn ok" type="submit">Salvar</button></div></form>`;
+  dlg.querySelector('[data-fechar]').onclick = () => dlg.close();
+  $('#gForm').onsubmit = async e => {
+    e.preventDefault();
+    const desc = $('#gDesc').value.trim(), valor = cent($('#gValor').value), data = $('#gData').value, ja = $('#gJa').checked, rep = $('#gRep').checked;
+    const erro = !desc ? 'Escreva o que é (ex.: Salário).' : !(valor > 0) ? 'Informe um valor maior que zero.' : !/^\d{4}-\d{2}-\d{2}$/.test(data) ? 'Escolha a data.' : '';
+    if (erro) { $('#gErr').textContent = erro; $('#gErr').hidden = false; return; }
+    const lista = Array.from({ length: rep ? 12 : 1 }, (_, k) => ({ id: nid('r'), desc, valor, data: addMes(data, k), origem: '', obs: '', dono, previsto: k === 0 ? !ja : true }));
+    try { await salvarLote('receb', lista); await registrar({ tipo: ja ? 'recebimento' : 'a-receber', ref: lista[0].id, nome: desc, valor: valor * lista.length, obs: `${DONO[dono].nome}${rep ? ' · 12 meses' : ''}` }); dlg.close(); toast('Ganho salvo'); }
+    catch { $('#gErr').textContent = 'Não foi possível salvar. Tente de novo.'; $('#gErr').hidden = false; }
+  };
+  dlg.showModal(); setTimeout(() => $('#gDesc').focus(), 30);
+}
+
 function listaVenc(lista, vazio) {
   if (!lista.length) return `<div class="vazio">${vazio}</div>`;
   return lista.map(c => { const [, mm, dd] = c.venc.split('-'), p = prazo(c);
@@ -450,13 +498,14 @@ P.recebimentos = () => {
   const prev = doMes.filter(r => r.previsto).sort((a, b) => a.data.localeCompare(b.data) || a.desc.localeCompare(b.desc));
   const lista = doMes.filter(r => !r.previsto).sort((a, b) => b.data.localeCompare(a.data));
   const soma = l => l.reduce((s, r) => s + r.valor, 0);
-  const linha = (r, aReceber) => `<tr><td class="dt">${dBR(r.data)}${r.previstoPara ? `<span class="s">previsto ${dBR(r.previstoPara)}</span>` : ''}</td><td><b>${esc(r.desc)}</b><span class="s">${esc(r.obs)}</span></td><td class="cat">${esc(r.origem)}</td><td class="n ${aReceber ? 'blu' : 'pos'}">${R(r.valor)}</td><td class="ac">${aReceber ? `<button class="mini pg" type="button" data-receber="${esc(r.id)}">Marcar como recebido</button>` : ''}<button class="lk" type="button" data-rexc="${esc(r.id)}">Excluir</button></td></tr>`;
-  const tab = (l, aR, vz) => l.length ? `<div class="scroll"><table class="stack"><thead><tr><th>${aR ? 'Previsto para' : 'Data'}</th><th>Descrição</th><th>Origem</th><th class="n">Valor</th><th></th></tr></thead><tbody>${l.map(r => linha(r, aR)).join('')}</tbody><tfoot><tr><td colspan="3">${l.length} lançamento${l.length === 1 ? '' : 's'}</td><td class="n">${R(soma(l))}</td><td></td></tr></tfoot></table></div>` : `<div class="vazio">${vz}</div>`;
+  const linha = (r, aReceber) => `<tr><td class="dt">${dBR(r.data)}${r.previstoPara ? `<span class="s">previsto ${dBR(r.previstoPara)}</span>` : ''}</td><td><b>${esc(r.desc)}</b><span class="s">${esc(r.obs)}</span></td><td class="cat">${esc([DONO[donoDe(r)].nome, r.origem].filter(Boolean).join(' · '))}</td><td class="n ${aReceber ? 'blu' : 'pos'}">${R(r.valor)}</td><td class="ac">${aReceber ? `<button class="mini pg" type="button" data-receber="${esc(r.id)}">Marcar como recebido</button>` : ''}<button class="lk" type="button" data-rexc="${esc(r.id)}">Excluir</button></td></tr>`;
+  const tab = (l, aR, vz) => l.length ? `<div class="scroll"><table class="stack"><thead><tr><th>${aR ? 'Previsto para' : 'Data'}</th><th>Descrição</th><th>De quem / origem</th><th class="n">Valor</th><th></th></tr></thead><tbody>${l.map(r => linha(r, aR)).join('')}</tbody><tfoot><tr><td colspan="3">${l.length} lançamento${l.length === 1 ? '' : 's'}</td><td class="n">${R(soma(l))}</td><td></td></tr></tfoot></table></div>` : `<div class="vazio">${vz}</div>`;
   return `<div class="cab"><div><h1>Recebimentos</h1><p class="sub">Saldo disponível = total recebido − total pago = <b>${R(saldo())}</b> · A receber (todos os meses): <b class="blu">${R(aReceber())}</b></p></div></div>
     <form class="form" id="recForm" novalidate><div class="g">
       <div class="f"><label for="rDesc">Descrição</label><input id="rDesc" maxlength="80" placeholder="Ex.: Salário"></div>
       <div class="f"><label for="rValor">Valor (R$)</label><input id="rValor" inputmode="decimal" placeholder="0,00"></div>
       <div class="f"><label for="rData">Data</label><input id="rData" type="date" value="${hoje()}"></div>
+      <div class="f"><label for="rDono">De quem é</label><select id="rDono">${['Lyzandra', 'Rafa'].map(id => `<option value="${id}" ${id === (S.eu?.nome || 'Lyzandra') ? 'selected' : ''}>${DONO[id].nome}</option>`).join('')}</select></div>
       <div class="f"><label for="rOrig">Origem do dinheiro</label><input id="rOrig" maxlength="60" placeholder="Ex.: Empresa, Lyz"></div>
     </div><div class="f"><label for="rObs">Observação</label><input id="rObs" maxlength="140"></div>
     <label class="nota" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rPrev" style="width:18px;height:18px"> Ainda vou receber: fica em "A receber" e só entra no saldo quando marcar como recebido</label>
@@ -503,7 +552,7 @@ P.pesquisa = () => {
 };
 
 /* ---------- Formulário de conta ---------- */
-function abrirConta(c, catPadrao) {
+function abrirConta(c, catPadrao, donoPadrao) {
   const ed = !!c; c = c || { cat: catPadrao && CAT[catPadrao] ? catPadrao : 'mensais', forma: 'Pix', parcelas: 1, parcela: 1, venc: hoje() };
   const dlg = $('#dlg');
   dlg.innerHTML = `<form id="cForm" novalidate><h2 style="margin:0">${ed ? 'Editar conta' : 'Nova conta'}</h2>
@@ -512,7 +561,7 @@ function abrirConta(c, catPadrao) {
       <div class="f"><label for="cValor">Valor (R$)</label><input id="cValor" inputmode="decimal" value="${reais(c.valor)}" placeholder="0,00"></div>
       <div class="f"><label for="cVenc">Data de vencimento</label><input id="cVenc" type="date" value="${esc(c.venc)}"></div>
       <div class="f"><label for="cForma">Forma de pagamento</label><select id="cForma">${FORMAS.map(f => `<option ${f === c.forma ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
-      <div class="f"><label for="cDono">De quem é</label><select id="cDono">${DONOS.map(d => `<option value="${d.id}" ${d.id === (c.id ? donoDe(c) : (S.eu?.nome || 'Lyzandra')) ? 'selected' : ''}>${d.nome}${d.id === 'Duas' ? ' (dividida meio a meio)' : ''}</option>`).join('')}</select></div>
+      <div class="f"><label for="cDono">De quem é</label><select id="cDono">${DONOS.map(d => `<option value="${d.id}" ${d.id === (c.id ? donoDe(c) : (donoPadrao || S.eu?.nome || 'Lyzandra')) ? 'selected' : ''}>${d.nome}${d.id === 'Duas' ? ' (dividida meio a meio)' : ''}</option>`).join('')}</select></div>
       <div class="f"><label for="cStatus">Status</label><select id="cStatus"><option value="pendente">Pendente</option><option value="pago" ${c.pago ? 'selected' : ''}>Pago</option></select></div>
       ${ed ? '' : `<div class="f"><label for="cTipo">Tipo de conta</label><select id="cTipo"><option value="unica">Única</option><option value="parcelada">Parcelada</option><option value="recorrente">Recorrente (todo mês)</option></select></div>`}
       <div class="f" data-parc><label for="cParcs">Quantidade de parcelas</label><input id="cParcs" type="number" min="1" max="120" value="${c.parcelas || 1}"></div>
@@ -598,12 +647,14 @@ window.addEventListener('hashchange', () => { document.body.classList.remove('me
 $('#ham').onclick = () => document.body.classList.toggle('menu-aberto');
 document.addEventListener('click', e => {
   if (document.body.classList.contains('menu-aberto') && !e.target.closest('aside') && !e.target.closest('#ham')) document.body.classList.remove('menu-aberto');
-  const t = e.target.closest('[data-pagar],[data-desf],[data-edit],[data-exc],[data-rexc],[data-nova],[data-aba],[data-receber],[data-verdono],[data-mes]'); if (!t) return;
+  const t = e.target.closest('[data-pagar],[data-desf],[data-edit],[data-exc],[data-rexc],[data-nova],[data-aba],[data-receber],[data-verdono],[data-mes],[data-ganho],[data-mesnav]'); if (!t) return;
+  if (t.dataset.ganho) return abrirGanho(t.dataset.ganho);
+  if (t.dataset.mesnav) { const d = new Date(+S.mes.slice(0, 4), +S.mes.slice(5, 7) - 1 + +t.dataset.mesnav, 1); S.mes = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; return render(); }
   if (t.dataset.verdono) { const m = S.mes; S.sub.busca = { q: '', cat: '', mes: m.slice(5, 7), ano: m.slice(0, 4), st: '', data: '', dono: t.dataset.verdono }; location.hash = 'pesquisa'; return render(); }
   if (t.dataset.mes) { S.mes = t.dataset.mes; render(); return scrollTo({ top: 0, behavior: 'smooth' }); }
   if (t.dataset.receber) { const r = S.recs.find(x => x.id === t.dataset.receber); return r && receber(r); }
   if (t.dataset.aba) { S.sub.nubankAba = t.dataset.aba; return render(); }
-  if (t.hasAttribute('data-nova')) return abrirConta(null, t.dataset.nova);
+  if (t.hasAttribute('data-nova')) return abrirConta(null, t.dataset.nova, t.dataset.dono);
   if (t.dataset.rexc) { const r = S.recs.find(x => x.id === t.dataset.rexc); return r && excluirReceb(r); }
   const c = S.contas.find(x => x.id === (t.dataset.pagar || t.dataset.desf || t.dataset.edit || t.dataset.exc)); if (!c) return;
   if (t.dataset.pagar) pagar(c).catch(() => toast('Não foi possível salvar o pagamento.'));
@@ -638,7 +689,7 @@ document.addEventListener('submit', async e => {
   }
   if (e.target.id === 'recForm') {
     e.preventDefault();
-    const r = { id: nid('r'), desc: $('#rDesc').value.trim(), valor: cent($('#rValor').value), data: $('#rData').value, origem: $('#rOrig').value.trim(), obs: $('#rObs').value.trim(), previsto: $('#rPrev').checked };
+    const r = { id: nid('r'), desc: $('#rDesc').value.trim(), valor: cent($('#rValor').value), data: $('#rData').value, origem: $('#rOrig').value.trim(), obs: $('#rObs').value.trim(), previsto: $('#rPrev').checked, dono: $('#rDono').value };
     const erro = !r.desc ? 'Escreva a descrição.' : !(r.valor > 0) ? 'Informe um valor maior que zero.' : !/^\d{4}-\d{2}-\d{2}$/.test(r.data) ? 'Escolha a data.' : '';
     if (erro) { $('#rErr').textContent = erro; $('#rErr').hidden = false; return; }
     try { await salvar('receb', r); await registrar({ tipo: r.previsto ? 'a-receber' : 'recebimento', ref: r.id, nome: r.desc, valor: r.valor, data: r.data }); toast('Recebimento registrado'); }
@@ -669,7 +720,7 @@ function bloqueado(msg) {
 }
 function escolherQuem() {
   telaAuth(`<h1 style="font-size:30px">Quem está usando?</h1><p class="sub">Aparece no histórico ao lado do que você lançar ou pagar. Você só escolhe uma vez neste aparelho.</p>
-    <div style="display:grid;gap:10px;margin-top:18px">${PESSOAS.map(n => `<button class="btn" type="button" data-quem="${esc(n)}" style="min-height:52px;font-size:18px">${esc(n)}</button>`).join('')}</div>`);
+    <div style="display:grid;gap:10px;margin-top:18px">${PESSOAS.map(n => `<button class="btn" type="button" data-quem="${esc(n)}" style="min-height:52px;font-size:18px">${esc(n === 'Rafa' ? 'Rafaela' : n)}</button>`).join('')}</div>`);
 }
 document.addEventListener('click', e => {
   const q = e.target.closest('[data-quem]');
