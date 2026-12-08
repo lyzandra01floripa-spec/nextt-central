@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="mf-build" content="mxf5m15l">
+<meta name="mf-build" content="mxf5uecb">
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){try{var b='mxf5m15l';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){try{var b='mxf5uecb';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Finanças nossas</title>
@@ -216,6 +216,15 @@ details.falta>summary{color:var(--ink);font-size:16px}
 .fim.va{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:10px}
 .fim .lk{padding:0;background:none;border:0;color:var(--blue);font-weight:700;cursor:pointer;text-decoration:underline;font-size:13px}
 .fim+.fim{margin-top:2px}
+.t4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0}
+.t4>div{background:var(--soft);border-radius:12px;padding:10px;min-width:0}
+.t4>div.zero{opacity:.55}
+.t4 span{display:block;font-size:12px;font-weight:700;color:var(--mut);line-height:1.2;min-height:2.4em}
+.t4 b{display:block;font-size:clamp(13px,3.4vw,18px);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:2px}
+.t4 small{display:block;font-size:11px;color:var(--mut)}
+@media(max-width:600px){.t4{grid-template-columns:1fr 1fr}.t4 span{min-height:0}}
+.parteh{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;margin:18px 0 2px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+.parteh small{color:var(--mut);font-weight:700;font-size:14px}
 .carro{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
 .prog{height:18px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 4px}
 .prog i{display:block;height:100%;background:var(--blue)}
@@ -411,6 +420,17 @@ function meses() { const set = new Set([S.mes, hoje().slice(0, 7), ...S.contas.m
 /* ---------- De quem é cada conta ---------- */
 const DONOS = [{ id: 'Lyzandra', nome: 'Lyzandra', tit: 'Contas da Lyzandra', cor: '#0a5cff' }, { id: 'Rafa', nome: 'Rafaela', tit: 'Contas da Rafaela', cor: '#b65be8' }, { id: 'Duas', nome: 'Das duas', tit: 'Contas das duas', cor: '#0f9d8a' }];
 const DONO = Object.fromEntries(DONOS.map(d => [d.id, d]));
+const PARTES = [{ id: 'comida', nome: 'Comida', ic: '🍽️' }, { id: 'casa', nome: 'Casa', ic: '🏠' }, { id: 'roupa', nome: 'Roupa e tênis', ic: '👟' }, { id: 'outros', nome: 'Outros', ic: '📦' }];
+const PARTE = Object.fromEntries(PARTES.map(x => [x.id, x]));
+function parteDe(c) {
+  if (PARTE[c.parte]) return c.parte;
+  const n = (c.nome || '').toLowerCase();
+  if (/t[êe]nis|roupa|luva|marisa|renner|riachuelo|c&a|cal[çc]a|camis|sapato|blusa|vestido|shein|chinelo|bermuda|jaqueta/.test(n)) return 'roupa';
+  if (/compras do m[eê]s|a[çc]ougue|sushi|bistek|\bfort\b|mercado|supermerc|padaria|ifood|restaurante|lanche|feira|hortifruti|comida|pizza|giassi|angeloni/.test(n)) return 'comida';
+  if (/unha|cabelo|barbearia/.test(n)) return 'outros';
+  if (/[áa]gua|\bluz\b|energia|celesc|casan|aluguel|condom[ií]nio|internet|\bg[áa]s\b|ventilador|banheiro|t[áa]bua|\bmop\b|\btaco\b|refil|bebedouro|\bcasa\b|m[óo]vel|cama|cozinha|limpeza/.test(n)) return 'casa';
+  return 'outros';
+}
 const donoDe = c => DONO[c.dono] ? c.dono : 'Lyzandra';
 const metade = v => Math.round(v / 2);
 // quanto a pessoa gasta no mês: contas dela + metade das contas das duas
@@ -480,14 +500,21 @@ P.painel = () => {
     <div class="cxs3">${pessoas.map(caixa).join('')}</div>
     <details class="mais solto" data-abre="meses" ${abre('meses', false)}><summary>Ver débitos de cada uma, mês a mês</summary>${gastosPorMes()}</details>`;
 };
+function porParte(l, vazio) {
+  return PARTES.map(pt => { const g = l.filter(c => parteDe(c) === pt.id); if (!g.length) return '';
+    return `<h3 class="parteh"><span>${pt.ic} ${pt.nome}</span><small>${R(g.reduce((s, c) => s + valCx(c), 0))}</small></h3><ul class="cxc">${g.map(linhaCx).join('')}</ul>`; }).join('') || vazio || '';
+}
 function paginaPessoa(id) {
   const d = DONO[id], m = S.mes, x = contasDe(d, m);
+  const tile = pt => { const g = x.contas.filter(c => parteDe(c) === pt.id), v = g.reduce((s, c) => s + valCx(c), 0);
+    return `<div class="${v ? '' : 'zero'}"><span>${pt.ic} ${pt.nome}</span><b>${R(v)}</b><small>${g.length} conta${g.length === 1 ? '' : 's'}</small></div>`; };
   return `<div class="cab"><div><h1><i class="bol" style="background:${d.cor}"></i>Contas ${esc(d.nome)}</h1><p class="sub">Débitos ${R(x.deb)} · pago ${R(x.pago)} · falta ${R(x.falta)}</p></div>${navMes()}</div>
-    <div class="cxa" style="margin:0 0 6px"><button class="btn" type="button" data-nova="" data-dono="${d.id}">+ Conta</button><button class="btn sec" type="button" data-ganho="${d.id}" data-tipo="salario">+ Salário</button><button class="btn sec" type="button" data-ganho="${d.id}" data-tipo="va">+ Vale alimentação</button></div>
+    <div class="t4">${PARTES.map(tile).join('')}</div>
+    <div class="cxa" style="margin:12px 0 6px"><button class="btn" type="button" data-nova="" data-dono="${d.id}">+ Conta</button><button class="btn sec" type="button" data-ganho="${d.id}" data-tipo="salario">+ Salário</button><button class="btn sec" type="button" data-ganho="${d.id}" data-tipo="va">+ Vale alimentação</button></div>
     <section class="pp">
       <h2>${x.abertas.length ? `Falta pagar <small>${x.abertas.length} · ${R(x.falta)}</small>` : x.contas.length ? '<span class="pos">Tudo pago este mês ✓</span>' : 'Nenhuma conta neste mês'}</h2>
-      ${x.abertas.length ? `<ul class="cxc">${x.abertas.map(linhaCx).join('')}</ul>` : ''}
-      ${x.pagas.length ? `<details class="mais" data-abre="pagas-${d.id}" ${abre('pagas-' + d.id, false)}><summary>Já pagas <small>${x.pagas.length} · ${R(x.pago)}</small></summary><ul class="cxc">${x.pagas.map(linhaCx).join('')}</ul></details>` : ''}
+      ${porParte(x.abertas)}
+      ${x.pagas.length ? `<details class="mais" data-abre="pagas-${d.id}" ${abre('pagas-' + d.id, false)}><summary>Já pagas <small>${x.pagas.length} · ${R(x.pago)}</small></summary>${porParte(x.pagas)}</details>` : ''}
       <details class="mais" data-abre="ganhos-${d.id}" ${abre('ganhos-' + d.id, false)}><summary>Salário e vale <small>${R(x.salario + x.va)}</small></summary>
         ${x.ganhos.length ? `<ul class="cxc">${x.ganhos.map(r => `<li><span class="dd">${+r.data.slice(8)}</span><span class="nm">${esc(r.desc)}<small>${TIPOS[tipoDe(r)]} · ${r.previsto ? 'a receber' : 'recebido'}</small></span><b class="pos">${R(r.valor)}</b><button class="lk" type="button" data-rexc="${esc(r.id)}" aria-label="Excluir ${esc(r.desc)}">Excluir</button></li>`).join('')}</ul>` : '<p class="nota">Nenhum salário ou vale cadastrado neste mês.</p>'}</details>
     </section>`;
@@ -519,6 +546,9 @@ function abrirGanho(dono, tipo) {
   };
   dlg.showModal(); setTimeout(() => $('#gDesc').focus(), 30);
 }
+
+document.addEventListener('input', e => { if (e.target.id === 'cNome') { const sel = $('#cParte'); if (sel && !sel.dataset.mexeu) sel.value = parteDe({ nome: e.target.value }); } });
+document.addEventListener('change', e => { if (e.target.id === 'cParte') e.target.dataset.mexeu = '1'; });
 
 function listaVenc(lista, vazio) {
   if (!lista.length) return `<div class="vazio">${vazio}</div>`;
@@ -659,6 +689,7 @@ function abrirConta(c, catPadrao, donoPadrao) {
       <div class="f"><label for="cValor">Valor (R$)</label><input id="cValor" inputmode="decimal" value="${reais(c.valor)}" placeholder="0,00"></div>
       <div class="f"><label for="cVenc">Data de vencimento</label><input id="cVenc" type="date" value="${esc(c.venc)}"></div>
       <div class="f"><label for="cForma">Forma de pagamento</label><select id="cForma">${FORMAS.map(f => `<option ${f === c.forma ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
+      <div class="f"><label for="cParte">Parte</label><select id="cParte"${c.id && c.parte ? ' data-mexeu="1"' : ''}>${PARTES.map(x => `<option value="${x.id}" ${x.id === parteDe(c) ? 'selected' : ''}>${x.ic} ${x.nome}</option>`).join('')}</select></div>
       <div class="f"><label for="cDono">De quem é</label><select id="cDono">${DONOS.map(d => `<option value="${d.id}" ${d.id === (c.id ? donoDe(c) : (donoPadrao || S.eu?.nome || 'Lyzandra')) ? 'selected' : ''}>${d.nome}${d.id === 'Duas' ? ' (dividida meio a meio)' : ''}</option>`).join('')}</select></div>
       <div class="f"><label for="cStatus">Status</label><select id="cStatus"><option value="pendente">Pendente</option><option value="pago" ${c.pago ? 'selected' : ''}>Pago</option></select></div>
       ${ed ? '' : `<div class="f"><label for="cTipo">Tipo de conta</label><select id="cTipo"><option value="unica">Única</option><option value="parcelada">Parcelada</option><option value="recorrente">Recorrente (todo mês)</option></select></div>`}
@@ -673,7 +704,7 @@ function abrirConta(c, catPadrao, donoPadrao) {
     <div class="dfoot"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn" type="submit">${ed ? 'Salvar alterações' : 'Cadastrar'}</button></div></form>`;
   const tipo = () => $('#cTipo')?.value || (c.parcelas > 1 ? 'parcelada' : 'unica');
   const plano = () => {
-    const base = { nome: $('#cNome').value.trim(), dono: $('#cDono').value, cat: $('#cCat').value, valor: cent($('#cValor').value), venc: $('#cVenc').value, forma: $('#cForma').value, desc: $('#cDesc').value.trim(), pago: $('#cStatus').value === 'pago' };
+    const base = { nome: $('#cNome').value.trim(), dono: $('#cDono').value, parte: $('#cParte').value, cat: $('#cCat').value, valor: cent($('#cValor').value), venc: $('#cVenc').value, forma: $('#cForma').value, desc: $('#cDesc').value.trim(), pago: $('#cStatus').value === 'pago' };
     if (ed) return [{ ...c, ...base, parcelas: +$('#cParcs').value || 1, parcela: +$('#cParc').value || 1 }];
     const t = tipo(), grupo = nid('g');
     if (t === 'parcelada') { const N = Math.max(1, +$('#cParcs').value || 1), n = Math.min(N, Math.max(1, +$('#cParc').value || 1)); const ate = $('#cProx').checked ? N : n;
