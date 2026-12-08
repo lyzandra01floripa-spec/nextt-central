@@ -653,6 +653,8 @@ function telaAcesso(modo, msg = '') {
       ${campo('aSenha', modo === 'entrar' ? 'Senha' : 'Crie uma senha (mínimo 8 caracteres)', 'password', modo === 'entrar' ? 'current-password' : 'new-password')}
       <p class="err" id="aErr" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
       <button class="btn" type="submit">${modo === 'entrar' ? 'Entrar' : 'Criar conta e entrar'}</button></form>
+      ${modo === 'entrar' ? `<p class="nota" style="margin-top:14px">Ainda não tem conta? Peça um link de convite a quem já usa o site.</p>` : ''}
+      ${modo === 'instalar' ? `<p class="nota" style="margin-top:14px">Esta tela só aparece uma vez, para criar a primeira conta. Use o código de instalação que você recebeu.</p>` : ''}
       <p class="nota" style="margin-top:14px">🔒 Site privado. Só entra quem foi convidada.</p>`}</div>`;
   $('#aForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const bt = e.target.querySelector('button'), er = $('#aErr');
@@ -673,7 +675,7 @@ function telaAcesso(modo, msg = '') {
 }
 async function iniciar() {
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return telaAcesso('entrar');
+  if (!user) { const est = await chamar('estado').catch(() => ({})); return telaAcesso(est.instalar ? 'instalar' : 'entrar'); }
   await lerPessoas();
   const eu = S.pessoas.find(p => p.user_id === user.id);
   if (!eu) { await sb.auth.signOut().catch(() => {}); return telaAcesso('entrar', 'Este usuário não tem mais acesso ao Meu Financeiro.'); }
