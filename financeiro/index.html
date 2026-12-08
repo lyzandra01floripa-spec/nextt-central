@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="mf-build" content="mxf3z26a">
+<meta name="mf-build" content="mxf46kvy">
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){try{var b='mxf3z26a';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){try{var b='mxf46kvy';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Finanças nossas</title>
@@ -165,6 +165,11 @@ table.gm tr.sel td{background:var(--soft);font-weight:700}
 .marca{display:flex;align-items:center;gap:10px;font-family:"Dancing Script",cursive;font-size:24px;font-weight:700;letter-spacing:0;white-space:nowrap}
 .av{border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 2px #f08a3c}
 .topn{display:flex;align-items:center;gap:8px;font-family:"Dancing Script",cursive;font-size:24px}
+.festa{position:relative;margin:28px 0 4px;border-radius:20px;overflow:hidden;box-shadow:0 14px 40px -14px rgba(200,40,40,.5)}
+.festa img{display:block;width:100%;height:auto}
+.festa figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.festa figcaption b{font-size:clamp(20px,4vw,28px);font-weight:800}
+.festa figcaption span{font-size:15px;opacity:.92}
 .carro{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
 .prog{height:18px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 4px}
 .prog i{display:block;height:100%;background:var(--blue)}
@@ -178,7 +183,7 @@ aside{position:fixed;inset:0 auto 0 0;width:min(290px,86vw);z-index:30;transform
 .ham{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){aside{transition:none}}
-@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.dt{font-size:13px;color:var(--mut)}.stack td.ac{grid-column:1/-1;text-align:left}.stack td.cat{font-size:13px;color:var(--mut)}.stack tfoot{display:block}.cards{grid-template-columns:1fr 1fr}.card b{font-size:20px}.barra{grid-template-columns:minmax(0,1fr) auto}.barra .trk{grid-column:1/-1;grid-row:2}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stack td.dt{white-space:normal}.stack td.dt{font-size:13px;color:var(--mut)}.stack td.ac{grid-column:1/-1;text-align:left}.stack td.cat{font-size:13px;color:var(--mut)}.stack tfoot{display:block}.cards{grid-template-columns:1fr 1fr}.card b{font-size:20px}.barra{grid-template-columns:minmax(0,1fr) auto}.barra .trk{grid-column:1/-1;grid-row:2}}
 </style>
 </head>
 <body>
@@ -452,7 +457,7 @@ P.vencimentos = () => {
   const bloco = (tit, cls, l, vz) => `<section class="grupo"><h2>${tit} <span class="chip ${cls}">${l.length} · ${R(l.reduce((s, c) => s + c.valor, 0))}</span></h2>${tabela(l, { vazio: vz })}</section>`;
   return `<div class="cab"><div><h1>Próximos vencimentos</h1><p class="sub">Hoje é ${dBR(h)}.</p></div></div>
     ${bloco('Vencidas', 'vencido', venc, 'Nenhuma conta vencida.')}${bloco('Vencem hoje', 'pendente', hj, 'Nada vence hoje.')}${bloco('Próximos 7 dias', 'pendente', sete, 'Nada vence nos próximos 7 dias.')}
-    ${bloco('Mais adiante', '', depois, 'Nada mais adiante.')}${bloco('Pagas recentemente', 'pago', pagas, 'Nenhum pagamento registrado ainda.')}`;
+    ${bloco('Mais adiante', '', depois, 'Nada mais adiante.')}<section class="grupo"><figure class="festa"><img src="pagas.jpg" alt="Desenho da Lyzandra e da Rafaela fazendo joinha e batendo as mãos" width="942" height="612" loading="lazy"><figcaption><b>Contas pagas ✓</b><span>${pagas.length} pagamento(s) recente(s) · ${R(pagas.reduce((s, c) => s + c.valor, 0))}</span></figcaption></figure></section>${bloco('Pagas recentemente', 'pago', pagas, 'Nenhum pagamento registrado ainda.')}`;
 };
 function paginaCat(ids, titulo, sub, extra = '') {
   const m = S.sub[titulo] ?? '';
