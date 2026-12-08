@@ -189,7 +189,6 @@ const ROTAS = [
   ['painel', 'Painel'], ['vencimentos', 'Próximos vencimentos'],
   ['g', 'Contas'], ['nubank', 'Nubank'], ['cartao-lyz', 'Cartão Lyz / Meus Débitos'], ['mercado-livre', 'Mercado Livre'], ['mensais', 'Contas mensais'], ['carro', 'Financiamento do carro'], ['outros', 'Outras contas'],
   ['g', 'Dinheiro'], ['recebimentos', 'Recebimentos'], ['historico', 'Histórico'], ['pesquisa', 'Pesquisar contas'],
-  ['g', 'Conta'], ['acessos', 'Acessos e senha'],
 ];
 
 const S = { contas: [], recs: [], hist: [], pessoas: [], eu: null, convite: null, conviteToken: '', pronto: false, semDb: false, demo: false, mes: hoje().slice(0, 7), sub: {} };
@@ -518,7 +517,7 @@ const rota = () => { const r = location.hash.slice(1); return P[r] ? r : 'painel
 const CADEADO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 function render() {
   if (!S.eu && !S.demo) return;
-  $('#quem').innerHTML = CADEADO + ' Privado · ' + esc(S.pessoas.map(p => p.nome).join(' e ') || 'só vocês');
+  $('#quem').innerHTML = CADEADO + ' Privado · ' + esc(S.eu?.nome || '') + ' · <a href="#" id="trocarQuem" style="color:inherit">trocar</a>';
   const r = rota(), venc = S.contas.filter(c => status(c) === 'vencido').length;
   $('#nav').innerHTML = ROTAS.map(([id, n]) => id === 'g' ? `<div class="gr">${n}</div>` : `<a href="#${id}" ${id === r ? 'aria-current="page"' : ''}>${CAT[id] ? `<i style="background:${CAT[id].cor}"></i>` : id === 'nubank' ? `<i style="background:${CAT['nubank-proprio'].cor}"></i>` : ''}${n}${id === 'vencimentos' && venc ? `<span class="q">${venc}</span>` : ''}</a>`).join('');
   const avisoTxt = MODO_EXEMPLO ? `<div class="aviso"><span><b>Versão de exemplo.</b> Dados de mentira para testar o site. Pode clicar em tudo: nada é salvo e ao recarregar volta ao início.</span></div>` : S.demo ? `<div class="aviso"><span><b>Exemplo.</b> Estes dados são de mentira e não foram salvos.</span><button class="btn sec" type="button" id="sairDemo">Sair do exemplo</button></div>`
@@ -591,112 +590,50 @@ function demo() {
   render();
 }
 
-/* ---------- Acessos e senha ---------- */
-P.acessos = () => `<div class="cab"><div><h1>Acessos e senha</h1><p class="sub">Quem entra no Meu Financeiro. Todas são administradoras: veem, lançam, editam, excluem e cuidam dos acessos.</p></div></div>
-  <h2>Quem tem acesso</h2>
-  <div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th></th></tr></thead><tbody>
-  ${S.pessoas.map(p => `<tr><td><b>${esc(p.nome)}</b>${p.user_id === S.eu.user_id ? '<span class="s">você</span>' : ''}</td><td class="cat">${esc(usuarioDe(p.email))}</td><td class="ac">${p.user_id === S.eu.user_id ? '' : `<button class="lk" type="button" data-novasenha="${esc(p.user_id)}">Criar nova senha</button><button class="lk" type="button" data-remover="${esc(p.user_id)}">Remover acesso</button>`}</td></tr>`).join('')}
-  </tbody></table></div>
-  <h2>Convidar alguém</h2>
-  <div class="form"><p class="nota">Gere um link e mande para a pessoa pelo WhatsApp. Ela abre, escolhe um usuário e uma senha e já entra como administradora. <b>O link vale por 3 dias e só pode ser usado uma vez.</b></p>
-    ${S.convite ? `<div class="f"><label for="cvLink">Link de convite (vale até ${esc(new Date(S.convite.expira).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))})</label><input id="cvLink" readonly value="${esc(S.convite.link)}"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="copiarConvite">Copiar link</button><button class="btn sec" type="button" id="gerarConvite">Gerar outro</button></div>`
-      : `<div><button class="btn" type="button" id="gerarConvite">Gerar link de convite</button></div>`}</div>
-  <h2>Minha senha</h2>
-  <form class="form" id="senhaForm" novalidate><div class="g"><div class="f"><label for="s1">Nova senha</label><input id="s1" type="password" autocomplete="new-password"></div><div class="f"><label for="s2">Repita a nova senha</label><input id="s2" type="password" autocomplete="new-password"></div></div><p class="nota">Pelo menos 8 caracteres.</p><p class="err" id="sErr" hidden></p><div><button class="btn" type="submit">Trocar minha senha</button></div></form>
-  <h2>Sair</h2><p class="nota" style="margin-bottom:10px">Entrou como <b>${esc(S.eu.nome)}</b> (usuário ${esc(usuarioDe(S.eu.email))}).</p><button class="btn sec" type="button" id="sair">Sair deste aparelho</button>`;
-async function lerPessoas() { const { data } = await sb.from('pessoas').select('user_id,email,nome').order('criado'); if (data) S.pessoas = data; }
-document.addEventListener('click', async e => {
-  const t = e.target;
-  if (t.id === 'gerarConvite') {
-    t.disabled = true;
-    try { const d = await chamar('convite'); S.convite = { link: `${location.origin}${location.pathname}#convite=${d.token}`, expira: d.expira }; render(); toast('Link gerado. Copie e mande para a pessoa.'); }
-    catch (er) { toast(er.message); t.disabled = false; }
-  } else if (t.id === 'copiarConvite') {
-    try { await navigator.clipboard.writeText(S.convite.link); toast('Link copiado. É só colar no WhatsApp.'); } catch { $('#cvLink').select(); toast('Selecione o link e copie.'); }
-  } else if (t.id === 'sair') {
-    await sb.auth.signOut().catch(() => {}); location.replace(location.pathname);
-  } else if (t.dataset?.remover) {
-    const p = S.pessoas.find(x => x.user_id === t.dataset.remover); if (!p) return;
-    confirmar(`Remover o acesso de ${p.nome}? Ela não vai mais conseguir entrar. Os lançamentos continuam salvos.`, 'Remover acesso', async () => { await chamar('remover', { user_id: p.user_id }); await lerPessoas(); render(); toast('Acesso removido'); });
-  } else if (t.dataset?.novasenha) {
-    const p = S.pessoas.find(x => x.user_id === t.dataset.novasenha); if (!p) return;
-    const dlg = $('#dlg');
-    dlg.innerHTML = `<form id="nsForm" novalidate><h2 style="margin:0">Nova senha para ${esc(p.nome)}</h2><p class="nota">Use quando ela esquecer a senha. Depois passe a senha nova para ela, que pode trocar em "Acessos e senha".</p><div class="f"><label for="ns1">Nova senha</label><input id="ns1" type="text" autocomplete="off"></div><p class="err" id="nsErr" hidden></p><div class="dfoot"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn" type="submit">Salvar senha</button></div></form>`;
-    dlg.querySelector('[data-fechar]').onclick = () => dlg.close();
-    $('#nsForm').onsubmit = async ev => { ev.preventDefault(); const s = $('#ns1').value;
-      if (s.length < 8) { $('#nsErr').textContent = 'A senha precisa ter pelo menos 8 caracteres.'; $('#nsErr').hidden = false; return; }
-      try { await chamar('nova_senha', { user_id: p.user_id, senha: s }); dlg.close(); toast(`Senha de ${p.nome} trocada`); } catch (er) { $('#nsErr').textContent = er.message; $('#nsErr').hidden = false; } };
-    dlg.showModal(); setTimeout(() => $('#ns1').focus(), 30);
-  }
-});
-document.addEventListener('submit', async e => {
-  if (e.target.id !== 'senhaForm') return; e.preventDefault();
-  const a = $('#s1').value, b = $('#s2').value, er = $('#sErr');
-  const msg = a.length < 8 ? 'A senha precisa ter pelo menos 8 caracteres.' : a !== b ? 'As duas senhas não são iguais.' : '';
-  if (msg) { er.textContent = msg; er.hidden = false; return; }
-  const { error } = await sb.auth.updateUser({ password: a });
-  if (error) { er.textContent = /different|same/i.test(error.message) ? 'A senha nova precisa ser diferente da atual.' : 'Não foi possível trocar a senha.'; er.hidden = false; return; }
-  e.target.reset(); er.hidden = true; toast('Senha trocada');
-});
-
-/* ---------- Entrar / primeira instalação / convite ---------- */
-function telaAcesso(modo, msg = '') {
-  $('#app').hidden = true; const box = $('#auth'); box.hidden = false;
-  const tit = { entrar: 'Entrar', instalar: 'Primeira instalação', convite: 'Você foi convidada', erro: 'Não deu para abrir' }[modo];
-  const sub = { entrar: 'Use o seu usuário e a sua senha.', instalar: 'Crie a primeira conta com o código de instalação.', convite: 'Escolha seu usuário e sua senha para entrar no Meu Financeiro.', erro: '' }[modo];
-  const campo = (id, rot, tipo = 'text', ac = '') => `<div class="f"><label for="${id}">${rot}</label><input id="${id}" type="${tipo}" ${ac ? `autocomplete="${ac}"` : ''} autocapitalize="none"></div>`;
-  box.innerHTML = `<div class="authc"><div class="marca" style="padding:0;margin-bottom:18px">Meu Financeiro</div><h1 style="font-size:30px">${tit}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}
-    ${modo === 'erro' ? `<p class="err" style="margin-top:14px">${esc(msg)}</p><p style="margin-top:16px"><a class="blu" style="font-weight:700" href="${location.pathname}">Ir para a tela de entrar →</a></p>` : `<form id="aForm" class="form" style="margin-top:16px" novalidate>
-      ${modo === 'instalar' ? campo('aCod', 'Código de instalação') : ''}
-      ${modo !== 'entrar' ? campo('aNome', 'Seu nome', 'text', 'name') : ''}
-      ${campo('aUser', modo === 'entrar' ? 'Usuário' : 'Escolha um usuário (ex.: rafa)', 'text', 'username')}
-      ${campo('aSenha', modo === 'entrar' ? 'Senha' : 'Crie uma senha (mínimo 8 caracteres)', 'password', modo === 'entrar' ? 'current-password' : 'new-password')}
-      <p class="err" id="aErr" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
-      <button class="btn" type="submit">${modo === 'entrar' ? 'Entrar' : 'Criar conta e entrar'}</button></form>
-      ${modo === 'entrar' ? `<p class="nota" style="margin-top:14px">Ainda não tem conta? Peça um link de convite a quem já usa o site.</p>` : ''}
-      ${modo === 'instalar' ? `<p class="nota" style="margin-top:14px">Esta tela só aparece uma vez, para criar a primeira conta. Use o código de instalação que você recebeu.</p>` : ''}
-      <p class="nota" style="margin-top:14px">🔒 Site privado. Só entra quem foi convidada.</p>`}</div>`;
-  $('#aForm')?.addEventListener('submit', async e => {
-    e.preventDefault(); const bt = e.target.querySelector('button'), er = $('#aErr');
-    const user = $('#aUser').value.trim(), senha = $('#aSenha').value;
-    const falha = m => { er.textContent = m; er.hidden = false; bt.disabled = false; };
-    if (!user || !senha) return falha('Preencha usuário e senha.');
-    bt.disabled = true; er.hidden = true;
-    try {
-      if (modo === 'instalar') await chamar('primeiro', { codigo: $('#aCod').value, nome: $('#aNome').value, login: user, senha });
-      if (modo === 'convite') { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); await chamar('aceitar', { token: S.conviteToken, nome: $('#aNome').value, login: user, senha }); }
-    } catch (er2) { return falha(er2.message); }
-    const { error } = await sb.auth.signInWithPassword({ email: emailDe(user), password: senha });
-    if (error) return falha(modo === 'entrar' ? 'Usuário ou senha incorretos.' : 'Conta criada, mas não deu para entrar. Tente pela tela de entrar.');
-    history.replaceState(null, '', location.pathname + '#painel');
-    iniciar();
-  });
-  setTimeout(() => box.querySelector('input')?.focus(), 30);
+/* ---------- Entrada pelo link secreto ---------- */
+const CONTA = 'casa@' + DOM, PESSOAS = ['Lyzandra', 'Rafa'];
+const lerQuem = () => { try { return localStorage.getItem('mf_quem') || ''; } catch { return ''; } };
+const gravarQuem = n => { try { localStorage.setItem('mf_quem', n); } catch {} };
+function telaAuth(html) { $('#app').hidden = true; const box = $('#auth'); box.hidden = false; box.innerHTML = `<div class="authc"><div class="marca" style="padding:0;margin-bottom:18px">Meu Financeiro</div>${html}</div>`; }
+function bloqueado(msg) {
+  telaAuth(`<h1 style="font-size:30px">Site privado</h1><p class="sub" style="margin-top:8px">${esc(msg || 'Para entrar, abra o link secreto que você recebeu.')}</p><p class="nota" style="margin-top:16px">🔒 Só entra quem tem o link.</p>`);
 }
-async function iniciar() {
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) { const est = await chamar('estado').catch(() => ({})); return telaAcesso(est.instalar ? 'instalar' : 'entrar'); }
-  await lerPessoas();
-  const eu = S.pessoas.find(p => p.user_id === user.id);
-  if (!eu) { await sb.auth.signOut().catch(() => {}); return telaAcesso('entrar', 'Este usuário não tem mais acesso ao Meu Financeiro.'); }
-  S.eu = eu; $('#auth').hidden = true; $('#app').hidden = false;
+function escolherQuem() {
+  telaAuth(`<h1 style="font-size:30px">Quem está usando?</h1><p class="sub">Aparece no histórico ao lado do que você lançar ou pagar. Você só escolhe uma vez neste aparelho.</p>
+    <div style="display:grid;gap:10px;margin-top:18px">${PESSOAS.map(n => `<button class="btn" type="button" data-quem="${esc(n)}" style="min-height:52px;font-size:18px">${esc(n)}</button>`).join('')}</div>`);
+}
+document.addEventListener('click', e => {
+  const q = e.target.closest('[data-quem]');
+  if (q) { gravarQuem(q.dataset.quem); S.eu = { nome: q.dataset.quem }; abrirApp(); }
+  if (e.target.id === 'trocarQuem') { e.preventDefault(); escolherQuem(); }
+});
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#chave=')) location.reload(); });
+let iniciado = false;
+async function abrirApp() {
+  $('#auth').hidden = true; $('#app').hidden = false; render();
+  if (iniciado) return; iniciado = true;
   $('#dlg').addEventListener('close', () => render());
-  window.addEventListener('hashchange', () => { if (location.hash === '#acessos') lerPessoas().then(render); });
-  render();
   const timer = setTimeout(() => { if (!S.pronto) toast('Os dados estão demorando para carregar.'); }, 10000);
   try { await carregar(); } catch { toast('Não foi possível carregar os dados.'); S.pronto = true; render(); }
   clearTimeout(timer);
   sb.channel('itens').on('postgres_changes', { event: '*', schema: 'public', table: 'itens' }, recarregar).subscribe();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { recarregar(); lerPessoas().then(() => { if (!S.pessoas.some(p => p.user_id === S.eu.user_id)) location.reload(); }); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) recarregar(); });
   setInterval(() => { if (!document.hidden) recarregar(); }, 60000);
 }
 (async () => {
   const h = location.hash;
-  if (h.startsWith('#convite=')) {
-    S.conviteToken = h.slice(9); history.replaceState(null, '', location.pathname);
-    try { await chamar('ver_convite', { token: S.conviteToken }); telaAcesso('convite'); } catch (e) { telaAcesso('erro', e.message); }
-  } else if (h === '#instalar') { history.replaceState(null, '', location.pathname); telaAcesso('instalar'); }
-  else iniciar().catch(() => telaAcesso('entrar', 'Não foi possível conectar. Verifique a internet e tente de novo.'));
+  if (h.startsWith('#chave=')) {
+    const k = decodeURIComponent(h.slice(7)); history.replaceState(null, '', location.pathname + '#painel');
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    const { error } = await sb.auth.signInWithPassword({ email: CONTA, password: k });
+    if (error) return bloqueado(/fetch|network/i.test(error.message) ? 'Sem conexão. Verifique a internet e abra o link de novo.' : 'Este link não vale mais. Peça o link novo.');
+  }
+  let user = null;
+  try { ({ data: { user } } = await sb.auth.getUser()); } catch {}
+  if (!user) return bloqueado();
+  const quem = lerQuem();
+  if (!PESSOAS.includes(quem)) return escolherQuem();
+  S.eu = { nome: quem }; abrirApp();
 })();
 
 }
