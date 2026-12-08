@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="mf-build" content="mxexeqfk">
+<meta name="mf-build" content="mxexqsdt">
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){try{var b='mxexeqfk';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){try{var b='mxexqsdt';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Meu Financeiro</title>
@@ -205,7 +205,8 @@ function tot(lista) {
   for (const c of lista) { t.valor += c.valor; const s = status(c); if (s === 'pago') { t.pago += c.valor; t.nPago++; } else { t.aberto += c.valor; if (s === 'vencido') { t.vencido += c.valor; t.nVenc++; } else t.nPend++; } }
   return t;
 }
-const recebidoTotal = () => S.recs.reduce((s, r) => s + r.valor, 0);
+const recebidoTotal = () => S.recs.filter(r => !r.previsto).reduce((s, r) => s + r.valor, 0);
+const aReceber = () => S.recs.filter(r => r.previsto).reduce((s, r) => s + r.valor, 0);
 const pagoTotal = () => S.contas.filter(c => c.pago && contam(c)).reduce((s, c) => s + c.valor, 0);
 const saldo = () => recebidoTotal() - pagoTotal();
 
@@ -317,7 +318,7 @@ function meses() { const set = new Set([S.mes, hoje().slice(0, 7), ...S.contas.m
 const P = {};
 P.painel = () => {
   const m = S.mes, doMes = S.contas.filter(c => c.venc.slice(0, 7) === m), tm = tot(doMes), tg = tot(S.contas);
-  const recMes = S.recs.filter(r => r.data.slice(0, 7) === m).reduce((s, r) => s + r.valor, 0);
+  const recMes = S.recs.filter(r => !r.previsto && r.data.slice(0, 7) === m).reduce((s, r) => s + r.valor, 0);
   const prox = S.contas.filter(c => !c.pago).sort(ordem).slice(0, 7);
   const porCat = CATS.map(k => ({ k, t: tot(doMes.filter(c => c.cat === k.id)) })).filter(x => x.t.n);
   const max = Math.max(1, ...porCat.map(x => x.t.valor));
@@ -328,6 +329,7 @@ P.painel = () => {
     <div class="card"><span>Total vencido</span><b class="${tg.vencido ? 'neg' : ''}">${R(tg.vencido)}</b><small>${tg.nVenc} vencida${tg.nVenc === 1 ? '' : 's'}</small></div>
     <div class="card"><span>Despesas de ${MES[+m.slice(5, 7) - 1]}</span><b>${R(tm.valor)}</b><small>pago ${R(tm.pago)} · falta ${R(tm.aberto)}</small></div>
     <div class="card"><span>Dinheiro recebido</span><b class="pos">${R(recebidoTotal())}</b><small>${R(recMes)} em ${MES[+m.slice(5, 7) - 1]}</small></div>
+    <div class="card"><span>A receber</span><b class="blu">${R(aReceber())}</b><small>${S.recs.filter(r => r.previsto).length} lançamento(s) · <a href="#recebimentos" class="blu">ver</a></small></div>
     <div class="card"><span>Contas cadastradas</span><b>${tg.n}</b><small><span class="pos">${tg.nPago} pagas</span> · ${tg.nPend} pendentes · <span class="neg">${tg.nVenc} vencidas</span></small></div>
   </div>
   <div class="duas"><section><h2>Despesas de ${mesNome(m)} por categoria</h2>
@@ -397,27 +399,39 @@ P.carro = () => {
     </div><h2>Parcelas</h2>${tabela(l, { cat: false })}`;
 };
 P.recebimentos = () => {
-  const m = S.sub.recMes ?? S.mes, lista = S.recs.filter(r => !m || r.data.slice(0, 7) === m).sort((a, b) => b.data.localeCompare(a.data));
-  const soma = lista.reduce((s, r) => s + r.valor, 0);
-  return `<div class="cab"><div><h1>Recebimentos</h1><p class="sub">Saldo disponível = total recebido − total pago = <b>${R(saldo())}</b></p></div></div>
+  const m = S.sub.recMes ?? S.mes, doMes = S.recs.filter(r => !m || r.data.slice(0, 7) === m);
+  const prev = doMes.filter(r => r.previsto).sort((a, b) => a.data.localeCompare(b.data) || a.desc.localeCompare(b.desc));
+  const lista = doMes.filter(r => !r.previsto).sort((a, b) => b.data.localeCompare(a.data));
+  const soma = l => l.reduce((s, r) => s + r.valor, 0);
+  const linha = (r, aReceber) => `<tr><td class="dt">${dBR(r.data)}${r.previstoPara ? `<span class="s">previsto ${dBR(r.previstoPara)}</span>` : ''}</td><td><b>${esc(r.desc)}</b><span class="s">${esc(r.obs)}</span></td><td class="cat">${esc(r.origem)}</td><td class="n ${aReceber ? 'blu' : 'pos'}">${R(r.valor)}</td><td class="ac">${aReceber ? `<button class="mini pg" type="button" data-receber="${esc(r.id)}">Marcar como recebido</button>` : ''}<button class="lk" type="button" data-rexc="${esc(r.id)}">Excluir</button></td></tr>`;
+  const tab = (l, aR, vz) => l.length ? `<div class="scroll"><table class="stack"><thead><tr><th>${aR ? 'Previsto para' : 'Data'}</th><th>Descrição</th><th>Origem</th><th class="n">Valor</th><th></th></tr></thead><tbody>${l.map(r => linha(r, aR)).join('')}</tbody><tfoot><tr><td colspan="3">${l.length} lançamento${l.length === 1 ? '' : 's'}</td><td class="n">${R(soma(l))}</td><td></td></tr></tfoot></table></div>` : `<div class="vazio">${vz}</div>`;
+  return `<div class="cab"><div><h1>Recebimentos</h1><p class="sub">Saldo disponível = total recebido − total pago = <b>${R(saldo())}</b> · A receber (todos os meses): <b class="blu">${R(aReceber())}</b></p></div></div>
     <form class="form" id="recForm" novalidate><div class="g">
-      <div class="f"><label for="rDesc">Descrição do recebimento</label><input id="rDesc" maxlength="80" placeholder="Ex.: Salário"></div>
+      <div class="f"><label for="rDesc">Descrição</label><input id="rDesc" maxlength="80" placeholder="Ex.: Salário"></div>
       <div class="f"><label for="rValor">Valor (R$)</label><input id="rValor" inputmode="decimal" placeholder="0,00"></div>
       <div class="f"><label for="rData">Data</label><input id="rData" type="date" value="${hoje()}"></div>
-      <div class="f"><label for="rOrig">Origem do dinheiro</label><input id="rOrig" maxlength="60" placeholder="Ex.: Empresa, Pix de cliente"></div>
-    </div><div class="f"><label for="rObs">Observação</label><input id="rObs" maxlength="140"></div><p class="err" id="rErr" hidden></p>
-    <div><button class="btn ok" type="submit">Registrar recebimento</button></div></form>
-    <div class="filtros" style="margin-top:20px">${selMes('rMes', m)}<span class="nota">${lista.length} recebimento${lista.length === 1 ? '' : 's'} · <b>${R(soma)}</b></span></div>
-    ${lista.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Descrição</th><th>Origem</th><th class="n">Valor</th><th></th></tr></thead><tbody>
-    ${lista.map(r => `<tr><td class="dt">${dBR(r.data)}</td><td><b>${esc(r.desc)}</b><span class="s">${esc(r.obs)}</span></td><td class="cat">${esc(r.origem)}</td><td class="n pos">${R(r.valor)}</td><td class="ac"><button class="lk" type="button" data-rexc="${esc(r.id)}">Excluir</button></td></tr>`).join('')}
-    </tbody></table></div>` : '<div class="vazio">Nenhum recebimento neste período.</div>'}`;
+      <div class="f"><label for="rOrig">Origem do dinheiro</label><input id="rOrig" maxlength="60" placeholder="Ex.: Empresa, Lyz"></div>
+    </div><div class="f"><label for="rObs">Observação</label><input id="rObs" maxlength="140"></div>
+    <label class="nota" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rPrev" style="width:18px;height:18px"> Ainda vou receber: fica em "A receber" e só entra no saldo quando marcar como recebido</label>
+    <p class="err" id="rErr" hidden></p>
+    <div><button class="btn ok" type="submit">Registrar</button></div></form>
+    <div class="filtros" style="margin-top:20px">${selMes('rMes', m)}</div>
+    <section class="grupo"><h2>A receber <span class="chip pendente">${prev.length} · ${R(soma(prev))}</span></h2>${tab(prev, true, 'Nada a receber neste período.')}</section>
+    <section class="grupo"><h2>Recebido <span class="chip pago">${lista.length} · ${R(soma(lista))}</span></h2>${tab(lista, false, 'Nenhum recebimento neste período.')}</section>`;
 };
+function receber(r) {
+  confirmar(`Confirmar que você recebeu "${r.desc}" (${R(r.valor)})? O valor entra no saldo com a data de hoje.`, 'Recebi', async () => {
+    await salvar('receb', { ...r, previsto: false, previstoPara: r.data, data: hoje() });
+    await registrar({ tipo: 'recebido', ref: r.id, nome: r.desc, valor: r.valor, data: hoje() });
+    toast('Recebimento confirmado');
+  });
+}
 P.historico = () => {
   const m = S.sub.histMes ?? S.mes;
   const pg = S.contas.filter(c => c.pago && (!m || String(c.pagoEm).slice(0, 7) === m)).sort((a, b) => String(b.pagoEm).localeCompare(String(a.pagoEm)));
-  const rc = S.recs.filter(r => !m || r.data.slice(0, 7) === m).sort((a, b) => b.data.localeCompare(a.data));
+  const rc = S.recs.filter(r => !r.previsto && (!m || r.data.slice(0, 7) === m)).sort((a, b) => b.data.localeCompare(a.data));
   const ev = S.hist.filter(h => !m || String(h.dia).slice(0, 7) === m).sort((a, b) => String(b.em).localeCompare(String(a.em)));
-  const NOME = { pagamento: 'Pagamento', estorno: 'Pagamento desfeito', edicao: 'Edição', exclusao: 'Conta excluída', 'exclusao-receb': 'Recebimento excluído', cadastro: 'Cadastro', recebimento: 'Recebimento' };
+  const NOME = { pagamento: 'Pagamento', estorno: 'Pagamento desfeito', edicao: 'Edição', exclusao: 'Conta excluída', 'exclusao-receb': 'Recebimento excluído', cadastro: 'Cadastro', recebimento: 'Recebimento', 'a-receber': 'A receber cadastrado', recebido: 'Recebimento confirmado', importacao: 'Importação da planilha' };
   const sP = pg.filter(contam).reduce((s, c) => s + c.valor, 0), sR = rc.reduce((s, r) => s + r.valor, 0);
   return `<div class="cab"><div><h1>Histórico</h1><p class="sub">Pagamentos, recebimentos e alterações. Nada se perde ao editar ou pagar.</p></div><div class="filtros" style="margin:0">${selMes('hMes', m)}</div></div>
     <div class="cards"><div class="card"><span>Recebido</span><b class="pos">${R(sR)}</b></div><div class="card"><span>Pago</span><b class="neg">${R(sP)}</b></div><div class="card"><span>Diferença</span><b>${R(sR - sP)}</b></div></div>
@@ -535,7 +549,8 @@ window.addEventListener('hashchange', () => { document.body.classList.remove('me
 $('#ham').onclick = () => document.body.classList.toggle('menu-aberto');
 document.addEventListener('click', e => {
   if (document.body.classList.contains('menu-aberto') && !e.target.closest('aside') && !e.target.closest('#ham')) document.body.classList.remove('menu-aberto');
-  const t = e.target.closest('[data-pagar],[data-desf],[data-edit],[data-exc],[data-rexc],[data-nova],[data-aba]'); if (!t) return;
+  const t = e.target.closest('[data-pagar],[data-desf],[data-edit],[data-exc],[data-rexc],[data-nova],[data-aba],[data-receber]'); if (!t) return;
+  if (t.dataset.receber) { const r = S.recs.find(x => x.id === t.dataset.receber); return r && receber(r); }
   if (t.dataset.aba) { S.sub.nubankAba = t.dataset.aba; return render(); }
   if (t.hasAttribute('data-nova')) return abrirConta(null, t.dataset.nova);
   if (t.dataset.rexc) { const r = S.recs.find(x => x.id === t.dataset.rexc); return r && excluirReceb(r); }
@@ -572,10 +587,10 @@ document.addEventListener('submit', async e => {
   }
   if (e.target.id === 'recForm') {
     e.preventDefault();
-    const r = { id: nid('r'), desc: $('#rDesc').value.trim(), valor: cent($('#rValor').value), data: $('#rData').value, origem: $('#rOrig').value.trim(), obs: $('#rObs').value.trim() };
+    const r = { id: nid('r'), desc: $('#rDesc').value.trim(), valor: cent($('#rValor').value), data: $('#rData').value, origem: $('#rOrig').value.trim(), obs: $('#rObs').value.trim(), previsto: $('#rPrev').checked };
     const erro = !r.desc ? 'Escreva a descrição.' : !(r.valor > 0) ? 'Informe um valor maior que zero.' : !/^\d{4}-\d{2}-\d{2}$/.test(r.data) ? 'Escolha a data.' : '';
     if (erro) { $('#rErr').textContent = erro; $('#rErr').hidden = false; return; }
-    try { await salvar('receb', r); await registrar({ tipo: 'recebimento', ref: r.id, nome: r.desc, valor: r.valor, data: r.data }); toast('Recebimento registrado'); }
+    try { await salvar('receb', r); await registrar({ tipo: r.previsto ? 'a-receber' : 'recebimento', ref: r.id, nome: r.desc, valor: r.valor, data: r.data }); toast('Recebimento registrado'); }
     catch { toast('Não foi possível salvar.'); }
   }
 });
