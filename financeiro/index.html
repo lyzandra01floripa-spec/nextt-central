@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="mf-build" content="mxexqsdt">
+<meta name="mf-build" content="mxexy4gl">
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){try{var b='mxexqsdt';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){try{var b='mxexy4gl';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Meu Financeiro</title>
@@ -121,6 +121,20 @@ dialog form,.dlgc{padding:20px;display:grid;gap:12px}
 [hidden]{display:none!important}
 .auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
 .authc{width:min(420px,100%)}
+.pessoas{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.pessoa{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column}
+.pessoa .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pessoa h3{margin:0;font-size:17px}
+.pessoa .pv{font-size:clamp(26px,2.6vw,32px);font-weight:800;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.pessoa .pl{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:6px 0;font-size:15px}
+.pessoa .pl b{font-variant-numeric:tabular-nums}
+.pessoa .pc{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin-top:6px}
+.pessoa .pc i,table.gm i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.pessoa .pc b{color:var(--ink)}
+.pessoa .mini{align-self:flex-start;margin-top:auto}
+table.gm tbody tr{cursor:pointer}
+table.gm tbody tr:hover{background:var(--soft)}
+table.gm tr.sel td{background:var(--soft);font-weight:700}
 .carro{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
 .prog{height:18px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 4px}
 .prog i{display:block;height:100%;background:var(--blue)}
@@ -296,7 +310,7 @@ function tabela(lista, { cat = true, vazio = 'Nenhuma conta aqui.' } = {}) {
   const t = tot(lista);
   return `<div class="scroll"><table class="stack"><thead><tr><th>Vencimento</th><th>Conta</th>${cat ? '<th>Categoria</th>' : ''}<th>Parcela</th><th class="n">Valor</th><th>Status</th><th></th></tr></thead><tbody>
   ${lista.map(c => `<tr class="${prazo(c)}"><td class="dt">${dBR(c.venc)}${c.pago ? `<span class="s">pago ${dBR(c.pagoEm)}${c.pagoPor ? ' por ' + esc(c.pagoPor) : ''}${c.anterior ? ' (antes do sistema)' : ''}</span>` : ''}</td>
-    <td><b>${esc(c.nome)}</b><span class="s">${esc([c.forma, c.desc].filter(Boolean).join(' · '))}</span></td>
+    <td><b>${esc(c.nome)}</b><span class="s">${esc([DONO[donoDe(c)].nome, c.forma, c.desc].filter(Boolean).join(' · '))}</span></td>
     ${cat ? `<td class="cat">${esc(CAT[c.cat]?.nome || c.cat)}</td>` : ''}
     <td class="dt">${c.parcelas > 1 ? `${c.parcela}/${c.parcelas}` : c.recorrente ? 'mensal' : 'única'}</td>
     <td class="n">${R(c.valor)}</td><td>${chip(c)}</td>
@@ -313,6 +327,37 @@ function cartoes(t, extra = '') {
 const ordem = (a, b) => a.venc.localeCompare(b.venc) || a.nome.localeCompare(b.nome);
 const selMes = (id, val, todos = true) => `<select id="${id}" aria-label="Mês">${todos ? `<option value="">Todos os meses</option>` : ''}${meses().map(m => `<option value="${m}" ${m === val ? 'selected' : ''}>${mesNome(m)}</option>`).join('')}</select>`;
 function meses() { const set = new Set([S.mes, hoje().slice(0, 7), ...S.contas.map(c => c.venc.slice(0, 7)), ...S.recs.map(r => r.data.slice(0, 7))]); return [...set].sort().reverse(); }
+
+/* ---------- De quem é cada conta ---------- */
+const DONOS = [{ id: 'Lyzandra', nome: 'Lyzandra', tit: 'Contas da Lyzandra', cor: '#0a5cff' }, { id: 'Rafa', nome: 'Rafa', tit: 'Contas da Rafa', cor: '#b65be8' }, { id: 'Duas', nome: 'Das duas', tit: 'Contas das duas', cor: '#0f9d8a' }];
+const DONO = Object.fromEntries(DONOS.map(d => [d.id, d]));
+const donoDe = c => DONO[c.dono] ? c.dono : 'Lyzandra';
+const metade = v => Math.round(v / 2);
+// quanto a pessoa gasta no mês: contas dela + metade das contas das duas
+const gastoPessoa = (nome, lista) => lista.filter(c => donoDe(c) === nome).reduce((s, c) => s + c.valor, 0) + metade(lista.filter(c => donoDe(c) === 'Duas').reduce((s, c) => s + c.valor, 0));
+function caixaPessoa(d, m) {
+  const l = S.contas.filter(c => donoDe(c) === d.id && c.venc.slice(0, 7) === m), t = tot(l);
+  const duas = S.contas.filter(c => donoDe(c) === 'Duas' && c.venc.slice(0, 7) === m), td = tot(duas);
+  const cats = CATS.map(k => ({ k, v: l.filter(c => c.cat === k.id).reduce((s, c) => s + c.valor, 0) })).filter(x => x.v).sort((a, b) => b.v - a.v);
+  return `<div class="pessoa" style="border-top:5px solid ${d.cor}">
+    <div class="ph"><h3>${esc(d.tit)}</h3>${d.id === S.eu?.nome ? '<span class="chip pago">você</span>' : ''}</div>
+    <b class="pv">${R(t.valor)}</b><small class="nota">${t.n} conta${t.n === 1 ? '' : 's'} em ${MES[+m.slice(5, 7) - 1]}</small>
+    <div class="pl"><span>Pago</span><b class="pos">${R(t.pago)}</b></div>
+    <div class="pl"><span>Falta pagar</span><b class="amb">${R(t.aberto)}</b></div>
+    <div class="pl"><span>Vencido</span><b class="${t.vencido ? 'neg' : ''}">${R(t.vencido)}</b></div>
+    ${cats.length ? `<div class="pc">${cats.map(x => `<span><i style="background:${x.k.cor}"></i>${esc(x.k.nome)} <b>${R(x.v)}</b></span>`).join('')}</div>` : ''}
+    <p class="nota" style="margin-top:8px">${d.id === 'Duas' ? `Metade para cada uma: <b>${R(metade(td.valor))}</b>` : `Com a metade das contas das duas: <b>${R(t.valor + metade(td.valor))}</b>`}</p>
+    <button class="mini" type="button" data-verdono="${d.id}" style="margin-top:10px">Ver as contas</button></div>`;
+}
+function gastosPorMes() {
+  const atual = hoje().slice(0, 7), ms = [];
+  for (let k = -3; k <= 6; k++) { const d = new Date(+atual.slice(0, 4), +atual.slice(5, 7) - 1 + k, 1); ms.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); }
+  const linhas = ms.map(m => { const l = S.contas.filter(c => c.venc.slice(0, 7) === m); return { m, n: l.length, L: gastoPessoa('Lyzandra', l), Rf: gastoPessoa('Rafa', l), T: l.reduce((s, c) => s + c.valor, 0) }; }).filter(x => x.n || x.m === atual);
+  return `<section><h2>Quanto cada uma gasta por mês</h2><p class="nota" style="margin-bottom:8px">Contas de cada uma + metade das contas das duas, pelo mês de vencimento. Clique num mês para ver os detalhes.</p>
+    <div class="scroll"><table class="gm"><thead><tr><th>Mês</th><th class="n"><i style="background:${DONO.Lyzandra.cor}"></i>Lyzandra</th><th class="n"><i style="background:${DONO.Rafa.cor}"></i>Rafa</th><th class="n">Total do mês</th></tr></thead><tbody>
+    ${linhas.map(x => `<tr class="${x.m === S.mes ? 'sel' : ''}" data-mes="${x.m}"><td>${mesNome(x.m)}${x.m === atual ? ' <span class="chip pendente">agora</span>' : ''}</td><td class="n">${R(x.L)}</td><td class="n">${R(x.Rf)}</td><td class="n"><b>${R(x.T)}</b></td></tr>`).join('')}
+    </tbody></table></div></section>`;
+}
 
 /* ---------- Páginas ---------- */
 const P = {};
@@ -332,6 +377,8 @@ P.painel = () => {
     <div class="card"><span>A receber</span><b class="blu">${R(aReceber())}</b><small>${S.recs.filter(r => r.previsto).length} lançamento(s) · <a href="#recebimentos" class="blu">ver</a></small></div>
     <div class="card"><span>Contas cadastradas</span><b>${tg.n}</b><small><span class="pos">${tg.nPago} pagas</span> · ${tg.nPend} pendentes · <span class="neg">${tg.nVenc} vencidas</span></small></div>
   </div>
+  <h2>Contas de ${mesNome(m)} por pessoa</h2><div class="pessoas">${DONOS.map(d => caixaPessoa(d, m)).join('')}</div>
+  ${gastosPorMes()}
   <div class="duas"><section><h2>Despesas de ${mesNome(m)} por categoria</h2>
     <div class="leg"><span><i style="background:var(--green)"></i>Pago</span><span><i style="background:var(--amber)"></i>Pendente</span><span><i style="background:var(--red)"></i>Vencido</span></div>
     ${porCat.length ? porCat.map(({ k, t }) => `<div class="barra"><a class="nm" href="#${k.id.startsWith('nubank') ? 'nubank' : k.id}" style="color:inherit;text-decoration:none"><i style="background:${k.cor}"></i>${esc(k.nome)}</a>
@@ -440,15 +487,16 @@ P.historico = () => {
     <h2>Registro de alterações</h2>${ev.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Quando</th><th>O que aconteceu</th><th class="n">Valor</th></tr></thead><tbody>${ev.map(h => `<tr><td class="dt">${dBR(h.dia)} ${esc(String(h.em).slice(11, 16))}</td><td><b>${esc(NOME[h.tipo] || h.tipo)}</b> · ${esc(h.nome)}<span class="s">${esc([h.obs || CAT[h.cat]?.nome || '', h.quem && 'por ' + h.quem].filter(Boolean).join(' · '))}</span></td><td class="n">${R(h.valor)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vazio">Nenhuma alteração neste período.</div>'}`;
 };
 P.pesquisa = () => {
-  const f = S.sub.busca || { q: '', cat: '', mes: '', ano: '', st: '', data: '' };
+  const f = S.sub.busca || { q: '', cat: '', mes: '', ano: '', st: '', data: '', dono: '' };
   const anos = [...new Set(S.contas.map(c => c.venc.slice(0, 4)))].sort().reverse();
-  const l = S.contas.filter(c => (!f.q || (c.nome + ' ' + (c.desc || '')).toLowerCase().includes(f.q.toLowerCase())) && (!f.cat || c.cat === f.cat) && (!f.mes || c.venc.slice(5, 7) === f.mes) && (!f.ano || c.venc.slice(0, 4) === f.ano) && (!f.st || status(c) === f.st) && (!f.data || c.venc === f.data)).sort(ordem);
+  const l = S.contas.filter(c => (!f.q || (c.nome + ' ' + (c.desc || '')).toLowerCase().includes(f.q.toLowerCase())) && (!f.cat || c.cat === f.cat) && (!f.mes || c.venc.slice(5, 7) === f.mes) && (!f.ano || c.venc.slice(0, 4) === f.ano) && (!f.st || status(c) === f.st) && (!f.data || c.venc === f.data) && (!f.dono || donoDe(c) === f.dono)).sort(ordem);
   return `<div class="cab"><div><h1>Pesquisar contas</h1><p class="sub">Encontre qualquer conta cadastrada.</p></div></div>
     <div class="filtros" id="busca">
       <input class="grow" data-k="q" type="search" placeholder="Nome ou descrição" value="${esc(f.q)}" aria-label="Nome">
       <select data-k="cat" aria-label="Categoria"><option value="">Todas as categorias</option>${CATS.map(c => `<option value="${c.id}" ${f.cat === c.id ? 'selected' : ''}>${c.nome}</option>`).join('')}</select>
       <select data-k="mes" aria-label="Mês"><option value="">Todos os meses</option>${MES.map((n, i) => `<option value="${pad(i + 1)}" ${f.mes === pad(i + 1) ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <select data-k="ano" aria-label="Ano"><option value="">Todos os anos</option>${anos.map(a => `<option ${f.ano === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
+      <select data-k="dono" aria-label="De quem"><option value="">As três caixinhas</option>${DONOS.map(d => `<option value="${d.id}" ${f.dono === d.id ? 'selected' : ''}>${d.tit}</option>`).join('')}</select>
       <select data-k="st" aria-label="Status"><option value="">Todos os status</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${f.st === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <input data-k="data" type="date" value="${esc(f.data)}" aria-label="Data de vencimento">
     </div>${tabela(l, { vazio: 'Nenhuma conta encontrada com esses filtros.' })}`;
@@ -464,6 +512,7 @@ function abrirConta(c, catPadrao) {
       <div class="f"><label for="cValor">Valor (R$)</label><input id="cValor" inputmode="decimal" value="${reais(c.valor)}" placeholder="0,00"></div>
       <div class="f"><label for="cVenc">Data de vencimento</label><input id="cVenc" type="date" value="${esc(c.venc)}"></div>
       <div class="f"><label for="cForma">Forma de pagamento</label><select id="cForma">${FORMAS.map(f => `<option ${f === c.forma ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
+      <div class="f"><label for="cDono">De quem é</label><select id="cDono">${DONOS.map(d => `<option value="${d.id}" ${d.id === (c.id ? donoDe(c) : (S.eu?.nome || 'Lyzandra')) ? 'selected' : ''}>${d.nome}${d.id === 'Duas' ? ' (dividida meio a meio)' : ''}</option>`).join('')}</select></div>
       <div class="f"><label for="cStatus">Status</label><select id="cStatus"><option value="pendente">Pendente</option><option value="pago" ${c.pago ? 'selected' : ''}>Pago</option></select></div>
       ${ed ? '' : `<div class="f"><label for="cTipo">Tipo de conta</label><select id="cTipo"><option value="unica">Única</option><option value="parcelada">Parcelada</option><option value="recorrente">Recorrente (todo mês)</option></select></div>`}
       <div class="f" data-parc><label for="cParcs">Quantidade de parcelas</label><input id="cParcs" type="number" min="1" max="120" value="${c.parcelas || 1}"></div>
@@ -477,7 +526,7 @@ function abrirConta(c, catPadrao) {
     <div class="dfoot"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn" type="submit">${ed ? 'Salvar alterações' : 'Cadastrar'}</button></div></form>`;
   const tipo = () => $('#cTipo')?.value || (c.parcelas > 1 ? 'parcelada' : 'unica');
   const plano = () => {
-    const base = { nome: $('#cNome').value.trim(), cat: $('#cCat').value, valor: cent($('#cValor').value), venc: $('#cVenc').value, forma: $('#cForma').value, desc: $('#cDesc').value.trim(), pago: $('#cStatus').value === 'pago' };
+    const base = { nome: $('#cNome').value.trim(), dono: $('#cDono').value, cat: $('#cCat').value, valor: cent($('#cValor').value), venc: $('#cVenc').value, forma: $('#cForma').value, desc: $('#cDesc').value.trim(), pago: $('#cStatus').value === 'pago' };
     if (ed) return [{ ...c, ...base, parcelas: +$('#cParcs').value || 1, parcela: +$('#cParc').value || 1 }];
     const t = tipo(), grupo = nid('g');
     if (t === 'parcelada') { const N = Math.max(1, +$('#cParcs').value || 1), n = Math.min(N, Math.max(1, +$('#cParc').value || 1)); const ate = $('#cProx').checked ? N : n;
@@ -500,7 +549,7 @@ function abrirConta(c, catPadrao) {
     try {
       if (ed) {
         const mud = [];
-        if (c.valor !== b.valor) mud.push(`valor ${R(c.valor)} → ${R(b.valor)}`); if (c.venc !== b.venc) mud.push(`vencimento ${dBR(c.venc)} → ${dBR(b.venc)}`); if (c.nome !== b.nome) mud.push(`nome "${c.nome}" → "${b.nome}"`); if (c.cat !== b.cat) mud.push(`categoria ${CAT[c.cat]?.nome} → ${CAT[b.cat]?.nome}`);
+        if (c.valor !== b.valor) mud.push(`valor ${R(c.valor)} → ${R(b.valor)}`); if (c.venc !== b.venc) mud.push(`vencimento ${dBR(c.venc)} → ${dBR(b.venc)}`); if (c.nome !== b.nome) mud.push(`nome "${c.nome}" → "${b.nome}"`); if (donoDe(c) !== b.dono) mud.push(`de ${DONO[donoDe(c)].nome} → ${DONO[b.dono].nome}`); if (c.cat !== b.cat) mud.push(`categoria ${CAT[c.cat]?.nome} → ${CAT[b.cat]?.nome}`);
         if (c.pago !== b.pago) mud.push(b.pago ? 'marcada como paga' : 'pagamento desfeito');
         const novo = { ...b, pagoEm: b.pago ? (c.pagoEm || hoje()) : null };
         await salvar('conta', novo);
@@ -549,7 +598,9 @@ window.addEventListener('hashchange', () => { document.body.classList.remove('me
 $('#ham').onclick = () => document.body.classList.toggle('menu-aberto');
 document.addEventListener('click', e => {
   if (document.body.classList.contains('menu-aberto') && !e.target.closest('aside') && !e.target.closest('#ham')) document.body.classList.remove('menu-aberto');
-  const t = e.target.closest('[data-pagar],[data-desf],[data-edit],[data-exc],[data-rexc],[data-nova],[data-aba],[data-receber]'); if (!t) return;
+  const t = e.target.closest('[data-pagar],[data-desf],[data-edit],[data-exc],[data-rexc],[data-nova],[data-aba],[data-receber],[data-verdono],[data-mes]'); if (!t) return;
+  if (t.dataset.verdono) { const m = S.mes; S.sub.busca = { q: '', cat: '', mes: m.slice(5, 7), ano: m.slice(0, 4), st: '', data: '', dono: t.dataset.verdono }; location.hash = 'pesquisa'; return render(); }
+  if (t.dataset.mes) { S.mes = t.dataset.mes; render(); return scrollTo({ top: 0, behavior: 'smooth' }); }
   if (t.dataset.receber) { const r = S.recs.find(x => x.id === t.dataset.receber); return r && receber(r); }
   if (t.dataset.aba) { S.sub.nubankAba = t.dataset.aba; return render(); }
   if (t.hasAttribute('data-nova')) return abrirConta(null, t.dataset.nova);
