@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="mf-build" content="mxf516yl">
+<meta name="mf-build" content="mxf5m15l">
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>(function(){try{var b='mxf516yl';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){try{var b='mxf5m15l';fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="mf-build" content="([^"]+)"/);if(m&&m[1]!==b&&sessionStorage.getItem('mf_rl')!==m[1]){sessionStorage.setItem('mf_rl',m[1]);location.reload()}}).catch(function(){})}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Finanças nossas</title>
@@ -207,6 +207,15 @@ details.falta>summary{color:var(--ink);font-size:16px}
 .caixa i{position:absolute;right:14px;top:10px;font-style:normal;font-size:26px;line-height:1;color:var(--c)}
 .bol{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:10px;vertical-align:middle}
 .pp h2 small{font-weight:600;color:var(--mut);font-size:14px;margin-left:6px}
+.tipos{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.tipos label{cursor:pointer}
+.tipos input{position:absolute;opacity:0;pointer-events:none}
+.tipos span{display:inline-block;padding:9px 14px;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:14px}
+.tipos input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tipos input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.fim.va{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:10px}
+.fim .lk{padding:0;background:none;border:0;color:var(--blue);font-weight:700;cursor:pointer;text-decoration:underline;font-size:13px}
+.fim+.fim{margin-top:2px}
 .carro{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
 .prog{height:18px;border-radius:9px;background:var(--soft);overflow:hidden;margin:6px 0 4px}
 .prog i{display:block;height:100%;background:var(--blue)}
@@ -438,13 +447,16 @@ const valCx = c => donoDe(c) === 'Duas' ? metade(c.valor) : c.valor;
 const linhaCx = c => `<li class="${prazo(c)}${c.pago ? ' ok' : ''}"><span class="dd">${+c.venc.slice(8)}</span>
   <button class="nm" type="button" data-edit="${esc(c.id)}">${esc(c.nome)}<small>${esc([c.parcelas > 1 ? `${c.parcela}/${c.parcelas}` : '', donoDe(c) === 'Duas' ? `metade de ${R(c.valor)}` : '', status(c) === 'vencido' ? 'atrasada' : ''].filter(Boolean).join(' · '))}</small></button>
   <b>${R(valCx(c))}</b>${c.pago ? `<button class="lk pgok" type="button" data-desf="${esc(c.id)}" title="Desfazer pagamento">✓</button>` : `<button class="mini pg" type="button" data-pagar="${esc(c.id)}">Pagar</button>`}</li>`;
+const TIPOS = { salario: 'Salário', va: 'Vale alimentação', outro: 'Outro ganho' };
+const tipoDe = r => r.tipo || (/vale|\bva\b|alimenta/i.test(r.desc || '') ? 'va' : /sal[aá]rio/i.test(r.desc || '') ? 'salario' : 'outro');
 const navMes = () => `<div class="filtros" style="margin:0"><button class="mini" type="button" data-mesnav="-1" aria-label="Mês anterior">‹</button>${selMes('pMes', S.mes, false)}<button class="mini" type="button" data-mesnav="1" aria-label="Próximo mês">›</button></div>`;
 function contasDe(d, m) {
   const contas = S.contas.filter(c => c.venc.slice(0, 7) === m && (donoDe(c) === d.id || donoDe(c) === 'Duas')).sort(ordem);
   const ganhos = S.recs.filter(r => donoDe(r) === d.id && r.data.slice(0, 7) === m).sort((a, b) => a.data.localeCompare(b.data));
   const deb = contas.reduce((s, c) => s + valCx(c), 0), pago = contas.filter(c => c.pago).reduce((s, c) => s + valCx(c), 0);
-  const salario = ganhos.reduce((s, r) => s + r.valor, 0), aRec = ganhos.filter(r => r.previsto).reduce((s, r) => s + r.valor, 0);
-  return { contas, ganhos, deb, pago, falta: deb - pago, salario, aRec, emConta: salario - aRec - pago, sobra: salario - deb, abertas: contas.filter(c => !c.pago), pagas: contas.filter(c => c.pago) };
+  const din = ganhos.filter(r => tipoDe(r) !== 'va'), vaL = ganhos.filter(r => tipoDe(r) === 'va');
+  const salario = din.reduce((s, r) => s + r.valor, 0), aRec = din.filter(r => r.previsto).reduce((s, r) => s + r.valor, 0), va = vaL.reduce((s, r) => s + r.valor, 0);
+  return { contas, ganhos, deb, pago, falta: deb - pago, salario, aRec, va, emConta: salario - aRec - pago, sobra: salario + va - deb, abertas: contas.filter(c => !c.pago), pagas: contas.filter(c => c.pago) };
 }
 const sinal = v => (v < 0 ? '−' : '') + R(Math.abs(v));
 const PG = { Lyzandra: 'lyzandra', Rafa: 'rafaela' };
@@ -453,10 +465,11 @@ P.painel = () => {
   const card = d => { const x = contasDe(d, m);
     return `<section class="ip" style="--c:${d.cor}"><div class="iph"><h2>${esc(d.nome)}</h2>${d.id === S.eu?.nome ? '<span class="chip pago">você</span>' : ''}</div>
       <div class="t3">
-        <div><span>Salário</span><b class="pos">${R(x.salario)}</b>${x.salario ? (x.aRec ? `<small>${R(x.aRec)} a receber</small>` : '<small>recebido</small>') : `<button class="lk" type="button" data-ganho="${d.id}">+ cadastrar</button>`}</div>
+        <div><span>Salário</span><b class="pos">${R(x.salario)}</b>${x.salario ? `<small>${x.aRec ? `${R(x.aRec)} a receber` : 'recebido'}</small>` : `<button class="lk" type="button" data-ganho="${d.id}" data-tipo="salario">+ cadastrar</button>`}</div>
         <div><span>Débitos</span><b class="neg">${R(x.deb)}</b><small>${x.falta ? `falta pagar ${R(x.falta)}` : x.deb ? 'tudo pago ✓' : 'nenhum'}</small></div>
         <div><span>Ainda tem em conta</span><b class="${x.emConta < 0 ? 'neg' : 'blu'}">${sinal(x.emConta)}</b><small>recebido − pago</small></div>
       </div>
+      <p class="fim va">Vale alimentação <b>${R(x.va)}</b>${x.va ? '' : ` <button class="lk" type="button" data-ganho="${d.id}" data-tipo="va">+ cadastrar</button>`}</p>
       <p class="fim">No fim do mês ${x.sobra >= 0 ? 'sobra' : 'faltam'} <b class="${x.sobra >= 0 ? 'pos' : 'neg'}">${R(Math.abs(x.sobra))}</b></p></section>`; };
   const caixa = d => { const x = contasDe(d, m);
     return `<a class="caixa" href="#${PG[d.id]}" style="--c:${d.cor}"><i aria-hidden="true">›</i><b>Contas ${esc(d.nome)}</b>
@@ -470,34 +483,38 @@ P.painel = () => {
 function paginaPessoa(id) {
   const d = DONO[id], m = S.mes, x = contasDe(d, m);
   return `<div class="cab"><div><h1><i class="bol" style="background:${d.cor}"></i>Contas ${esc(d.nome)}</h1><p class="sub">Débitos ${R(x.deb)} · pago ${R(x.pago)} · falta ${R(x.falta)}</p></div>${navMes()}</div>
-    <div class="cxa" style="margin:0 0 6px"><button class="btn" type="button" data-nova="" data-dono="${d.id}">+ Conta</button><button class="btn sec" type="button" data-ganho="${d.id}">+ Salário</button></div>
+    <div class="cxa" style="margin:0 0 6px"><button class="btn" type="button" data-nova="" data-dono="${d.id}">+ Conta</button><button class="btn sec" type="button" data-ganho="${d.id}" data-tipo="salario">+ Salário</button><button class="btn sec" type="button" data-ganho="${d.id}" data-tipo="va">+ Vale alimentação</button></div>
     <section class="pp">
       <h2>${x.abertas.length ? `Falta pagar <small>${x.abertas.length} · ${R(x.falta)}</small>` : x.contas.length ? '<span class="pos">Tudo pago este mês ✓</span>' : 'Nenhuma conta neste mês'}</h2>
       ${x.abertas.length ? `<ul class="cxc">${x.abertas.map(linhaCx).join('')}</ul>` : ''}
       ${x.pagas.length ? `<details class="mais" data-abre="pagas-${d.id}" ${abre('pagas-' + d.id, false)}><summary>Já pagas <small>${x.pagas.length} · ${R(x.pago)}</small></summary><ul class="cxc">${x.pagas.map(linhaCx).join('')}</ul></details>` : ''}
-      <details class="mais" data-abre="ganhos-${d.id}" ${abre('ganhos-' + d.id, false)}><summary>Salário e ganhos <small>${R(x.salario)}</small></summary>
-        ${x.ganhos.length ? `<ul class="cxc">${x.ganhos.map(r => `<li><span class="dd">${+r.data.slice(8)}</span><span class="nm">${esc(r.desc)}<small>${r.previsto ? 'a receber' : 'recebido'}</small></span><b class="pos">${R(r.valor)}</b><button class="lk" type="button" data-rexc="${esc(r.id)}" aria-label="Excluir ${esc(r.desc)}">Excluir</button></li>`).join('')}</ul>` : '<p class="nota">Nenhum salário cadastrado neste mês.</p>'}</details>
+      <details class="mais" data-abre="ganhos-${d.id}" ${abre('ganhos-' + d.id, false)}><summary>Salário e vale <small>${R(x.salario + x.va)}</small></summary>
+        ${x.ganhos.length ? `<ul class="cxc">${x.ganhos.map(r => `<li><span class="dd">${+r.data.slice(8)}</span><span class="nm">${esc(r.desc)}<small>${TIPOS[tipoDe(r)]} · ${r.previsto ? 'a receber' : 'recebido'}</small></span><b class="pos">${R(r.valor)}</b><button class="lk" type="button" data-rexc="${esc(r.id)}" aria-label="Excluir ${esc(r.desc)}">Excluir</button></li>`).join('')}</ul>` : '<p class="nota">Nenhum salário ou vale cadastrado neste mês.</p>'}</details>
     </section>`;
 }
 P.lyzandra = () => paginaPessoa('Lyzandra');
 P.rafaela = () => paginaPessoa('Rafa');
-function abrirGanho(dono) {
+function abrirGanho(dono, tipo) {
+  tipo = TIPOS[tipo] ? tipo : 'salario';
   const dlg = $('#dlg'), m = S.mes, dataPad = m === hoje().slice(0, 7) ? hoje() : m + '-05';
-  dlg.innerHTML = `<form id="gForm" novalidate><h2 style="margin:0">Salário ou ganho · ${esc(DONO[dono].nome)}</h2><div class="g">
-    <div class="f"><label for="gDesc">O que é</label><input id="gDesc" maxlength="80" placeholder="Ex.: Salário"></div>
+  dlg.innerHTML = `<form id="gForm" novalidate><h2 style="margin:0">Novo ganho · ${esc(DONO[dono].nome)}</h2>
+    <div class="tipos" role="radiogroup" aria-label="Tipo">${Object.entries(TIPOS).map(([k, n]) => `<label><input type="radio" name="gTipo" value="${k}" ${k === tipo ? 'checked' : ''}><span>${n === 'Outro ganho' ? 'Outro' : n}</span></label>`).join('')}</div>
+    <div class="g">
+    <div class="f"><label for="gDesc">Descrição</label><input id="gDesc" maxlength="80" value="${tipo === 'outro' ? '' : TIPOS[tipo]}" placeholder="Ex.: Pix da mãe"></div>
     <div class="f"><label for="gValor">Valor (R$)</label><input id="gValor" inputmode="decimal" placeholder="0,00"></div>
     <div class="f"><label for="gData">Data</label><input id="gData" type="date" value="${dataPad}"></div></div>
     <label class="nota" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gJa" ${dataPad <= hoje() ? 'checked' : ''} style="width:18px;height:18px"> Já recebi</label>
-    <label class="nota" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gRep" style="width:18px;height:18px"> Repetir todo mês, por 12 meses (ex.: salário)</label>
+    <label class="nota" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gRep" ${tipo === 'outro' ? '' : 'checked'} style="width:18px;height:18px"> Repetir todo mês, por 12 meses</label>
     <p class="err" id="gErr" hidden></p><div class="dfoot"><button class="btn sec" type="button" data-fechar>Cancelar</button><button class="btn ok" type="submit">Salvar</button></div></form>`;
+  dlg.querySelectorAll('[name=gTipo]').forEach(r => r.onchange = () => { const d = $('#gDesc'), velho = Object.values(TIPOS).includes(d.value) || !d.value; if (velho) d.value = r.value === 'outro' ? '' : TIPOS[r.value]; $('#gRep').checked = r.value !== 'outro'; });
   dlg.querySelector('[data-fechar]').onclick = () => dlg.close();
   $('#gForm').onsubmit = async e => {
     e.preventDefault();
-    const desc = $('#gDesc').value.trim(), valor = cent($('#gValor').value), data = $('#gData').value, ja = $('#gJa').checked, rep = $('#gRep').checked;
-    const erro = !desc ? 'Escreva o que é (ex.: Salário).' : !(valor > 0) ? 'Informe um valor maior que zero.' : !/^\d{4}-\d{2}-\d{2}$/.test(data) ? 'Escolha a data.' : '';
+    const tp = (dlg.querySelector('[name=gTipo]:checked') || {}).value || 'salario', desc = $('#gDesc').value.trim(), valor = cent($('#gValor').value), data = $('#gData').value, ja = $('#gJa').checked, rep = $('#gRep').checked;
+    const erro = !desc ? 'Escreva a descrição.' : !(valor > 0) ? 'Informe um valor maior que zero.' : !/^\d{4}-\d{2}-\d{2}$/.test(data) ? 'Escolha a data.' : '';
     if (erro) { $('#gErr').textContent = erro; $('#gErr').hidden = false; return; }
-    const lista = Array.from({ length: rep ? 12 : 1 }, (_, k) => ({ id: nid('r'), desc, valor, data: addMes(data, k), origem: '', obs: '', dono, previsto: k === 0 ? !ja : true }));
-    try { await salvarLote('receb', lista); await registrar({ tipo: ja ? 'recebimento' : 'a-receber', ref: lista[0].id, nome: desc, valor: valor * lista.length, obs: `${DONO[dono].nome}${rep ? ' · 12 meses' : ''}` }); dlg.close(); toast('Ganho salvo'); }
+    const lista = Array.from({ length: rep ? 12 : 1 }, (_, k) => ({ id: nid('r'), desc, valor, data: addMes(data, k), origem: '', obs: '', dono, tipo: tp, previsto: k === 0 ? !ja : true }));
+    try { await salvarLote('receb', lista); await registrar({ tipo: ja ? 'recebimento' : 'a-receber', ref: lista[0].id, nome: desc, valor: valor * lista.length, obs: `${TIPOS[tp]} · ${DONO[dono].nome}${rep ? ' · 12 meses' : ''}` }); dlg.close(); toast(TIPOS[tp] + ' salvo'); }
     catch { $('#gErr').textContent = 'Não foi possível salvar. Tente de novo.'; $('#gErr').hidden = false; }
   };
   dlg.showModal(); setTimeout(() => $('#gDesc').focus(), 30);
@@ -729,7 +746,7 @@ $('#ham').onclick = () => document.body.classList.toggle('menu-aberto');
 document.addEventListener('click', e => {
   if (document.body.classList.contains('menu-aberto') && !e.target.closest('aside') && !e.target.closest('#ham')) document.body.classList.remove('menu-aberto');
   const t = e.target.closest('[data-pagar],[data-desf],[data-edit],[data-exc],[data-rexc],[data-nova],[data-aba],[data-receber],[data-verdono],[data-mes],[data-ganho],[data-mesnav]'); if (!t) return;
-  if (t.dataset.ganho) return abrirGanho(t.dataset.ganho);
+  if (t.dataset.ganho) return abrirGanho(t.dataset.ganho, t.dataset.tipo);
   if (t.dataset.mesnav) { const d = new Date(+S.mes.slice(0, 4), +S.mes.slice(5, 7) - 1 + +t.dataset.mesnav, 1); S.mes = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; return render(); }
   if (t.dataset.verdono) { const m = S.mes; S.sub.busca = { q: '', cat: '', mes: m.slice(5, 7), ano: m.slice(0, 4), st: '', data: '', dono: t.dataset.verdono }; location.hash = 'pesquisa'; return render(); }
   if (t.dataset.mes) { S.mes = t.dataset.mes; render(); return scrollTo({ top: 0, behavior: 'smooth' }); }
