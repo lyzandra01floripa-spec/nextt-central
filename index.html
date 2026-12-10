@@ -1638,7 +1638,7 @@ function bindLiveSuggest(input, box, ctxFn = () => ({})) {
    Navegação
    ========================================================= */
 const NAV = [
-  ['inicio', 'Início', 'home'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['biblioteca', 'Biblioteca de roteiros', 'book'], ['bancos', 'Bancos', 'bank'],
+  ['inicio', 'Início', 'home'], ['consulta', 'Consulta rápida', 'search'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['biblioteca', 'Biblioteca de roteiros', 'book'], ['bancos', 'Bancos', 'bank'],
   ['categorias', 'Categorias', 'tag'], ['historico', 'Histórico', 'clock'], ['favoritos', 'Favoritos', 'star'],
 ];
 function tileList() {
@@ -1647,7 +1647,7 @@ function tileList() {
   return [
     { id: 'inicio', ic: 'home', t: 'Início', n: 'Tela de boas-vindas' },
     { id: 'assistente', ic: 'chat', img: 'assistente.png', t: 'Assistente', n: 'Perguntar agora', main: true },
-    { id: 'busca', ic: 'search', t: 'Buscar na base', n: 'Regras, códigos, trechos', act: 'focusSearch' },
+    { id: 'consulta', ic: 'search', t: 'Consulta rápida', n: 'Pesquise e ache a regra' },
     { id: 'simulador', ic: 'bank', t: 'Simulador de elegibilidade', n: 'Quais bancos portam o contrato' },
     { id: 'matrizes', ic: 'tag', t: 'Matrizes', n: `${matrizes().length} grade${matrizes().length === 1 ? '' : 's'} por banco` },
     { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'Assistente: pergunte, mande print ou arquivo' },
@@ -1692,7 +1692,7 @@ function route() {
   const [head, ...rest] = r.split('-');
   const arg = rest.join('-');
   const V = {
-    inicio: vInicio, assistente: vAssistente, busca: vBusca, trechos: vTrechos, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
+    inicio: vInicio, consulta: vConsulta, assistente: vAssistente, busca: vBusca, trechos: vTrechos, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
     tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, matrizes: vMatrizes, biblioteca: vBiblioteca, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
   };
   if (V[r]) V[r]();
@@ -1942,18 +1942,22 @@ function qrAtualiza(imediato) {
   if (imediato) go(); else qrAtualiza.t = setTimeout(go, 220);
 }
 function vInicio() {
-  const bancos = bankStats().filter(b => b.docs).map(b => b.nome).sort((a, b) => a.localeCompare(b, 'pt'));
-  const convsUsados = new Set([...S.docs.values()].map(d => d.convenio).filter(Boolean));
-  const convs = (S.catalog.convenios || []).map(c => c.nome).filter(n => convsUsados.has(n));
   view().innerHTML = `
-    <section class="welcome welcome-top">
+    <section class="welcome">
       <img class="welcome-logo" src="logo.png" alt="NEXTT Time Operacional" width="150" height="150">
       <p class="eyebrow">Central Operacional</p>
       <h1>Bem-vindo(a)!</h1>
       <p class="sub">${greet()}. Tire suas dúvidas sobre roteiros, regras e procedimentos dos bancos, com a fonte de cada resposta.</p>
-    </section>
-    <section class="qr-hero">
-      <p class="eyebrow qr-tit">Consulta rápida: pesquise e ache a regra na hora</p>
+    </section>`;
+  setTimeout(mostrarPopupRecados, 300);
+}
+function vConsulta() {
+  const bancos = bankStats().filter(b => b.docs).map(b => b.nome).sort((a, b) => a.localeCompare(b, 'pt'));
+  const convsUsados = new Set([...S.docs.values()].map(d => d.convenio).filter(Boolean));
+  const convs = (S.catalog.convenios || []).map(c => c.nome).filter(n => convsUsados.has(n));
+  view().innerHTML = `
+<section class="qr-hero">
+      <div class="page-head" style="margin:0"><div><div class="eyebrow">Consulta rápida</div><h1>Pesquise e ache a regra na hora</h1></div></div>
       <form class="qr-box" id="qrForm" role="search">
         ${svg('search', 20)}
         <input id="qrQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="Pesquise: banco, convênio, operação, regra… ex.: Paraná porta C6 com 25 pagas" aria-label="Pesquisar no material" value="${esc(QR.q)}">
@@ -1973,11 +1977,11 @@ function vInicio() {
   inp.addEventListener('input', () => { QR.q = inp.value; qrAtualiza(false); });
   $('#qrForm').addEventListener('submit', e => { e.preventDefault(); QR.q = inp.value; qrAtualiza(true); inp.blur(); });
   inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.value = ''; QR.q = ''; qrAtualiza(true); } });
-  $('#qrBanco').onchange = e => { QR.banco = e.target.value; salvaQR(); vInicio(); };
-  $('#qrConv').onchange = e => { QR.conv = e.target.value; salvaQR(); vInicio(); };
+  $('#qrBanco').onchange = e => { QR.banco = e.target.value; salvaQR(); vConsulta(); };
+  $('#qrConv').onchange = e => { QR.conv = e.target.value; salvaQR(); vConsulta(); };
   LIVE.qrRes($('[data-live="qrRes"]'));
   if (matchMedia('(min-width: 760px)').matches) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-  setTimeout(mostrarPopupRecados, 300);
+
 }
 LIVE.homeTiles = el => {
   const nT = S.index ? S.index.items.filter(i => i.kind === 'T').length : 0;
@@ -2019,7 +2023,7 @@ const emptyBase = () => S.noDb ? '<div class="empty"><b>Sua sessão expirou.</b>
 
 /* ---------- Busca ---------- */
 let searchQ = '', searchBank = '';
-function vBusca() { if (searchQ.trim()) { QR.q = searchQ; salvaQR(); } location.replace('#inicio'); }
+function vBusca() { if (searchQ.trim()) { QR.q = searchQ; salvaQR(); } location.replace('#consulta'); }
 function vTrechos() {
   const q = searchQ;
   if (!q.trim()) { view().innerHTML = `<div class="page-head"><div><div class="eyebrow">Busca na base</div><h1>O que você procura?</h1><p>Digite no campo de busca no topo: uma regra, um código (ex.: 1178, HW), um banco ou uma situação.</p></div></div>`; return; }
@@ -3888,15 +3892,15 @@ function confirmModal(text, okLabel, fn) {
    ========================================================= */
 const ACT = {
   askExample: el => startQuestion(el.textContent),
-  focusSearch: () => { closeSide(); const foco = () => { window.scrollTo(0, 0); $('#qrQ')?.focus(); }; if (currentRoute !== 'inicio') { location.hash = 'inicio'; setTimeout(foco, 120); } else foco(); },
+  focusSearch: () => { closeSide(); const foco = () => { window.scrollTo(0, 0); $('#qrQ')?.focus(); }; if (currentRoute !== 'consulta') { location.hash = 'consulta'; setTimeout(foco, 120); } else foco(); },
   qrCopiar: async el => { try { await navigator.clipboard.writeText(QR_COPIA[+el.dataset.i] || ''); toast('Regra copiada'); } catch { toast('Não foi possível copiar nesta visualização.'); } },
-  qrEx: el => { QR.q = el.dataset.q; QR.cat = ''; salvaQR(); vInicio(); },
-  qrCat: el => { QR.cat = QR.cat === el.dataset.c ? '' : el.dataset.c; salvaQR(); vInicio(); },
-  qrLimpar: () => { QR.banco = ''; QR.conv = ''; QR.cat = ''; salvaQR(); vInicio(); },
-  qrLimparQ: () => { QR.q = ''; salvaQR(); vInicio(); },
+  qrEx: el => { QR.q = el.dataset.q; QR.cat = ''; salvaQR(); vConsulta(); },
+  qrCat: el => { QR.cat = QR.cat === el.dataset.c ? '' : el.dataset.c; salvaQR(); vConsulta(); },
+  qrLimpar: () => { QR.banco = ''; QR.conv = ''; QR.cat = ''; salvaQR(); vConsulta(); },
+  qrLimparQ: () => { QR.q = ''; salvaQR(); vConsulta(); },
   qrAsk: () => { const q = QR.q.trim(); if (!q) return; if (QR.banco) S.chat.ctx.banco = QR.banco; startQuestion(q); },
   qrTodos: () => { searchQ = [QR.q, qrCat(QR.cat)?.[1] || ''].join(' ').trim(); searchBank = QR.banco; },
-  qrNoBanco: el => { const v = el.closest('form')?.querySelector('input')?.value.trim() || ''; QR.banco = el.dataset.b; QR.conv = el.dataset.c || ''; QR.q = v; QR.cat = ''; salvaQR(); location.hash = 'inicio'; },
+  qrNoBanco: el => { const v = el.closest('form')?.querySelector('input')?.value.trim() || ''; QR.banco = el.dataset.b; QR.conv = el.dataset.c || ''; QR.q = v; QR.cat = ''; salvaQR(); location.hash = 'consulta'; },
   openSide: () => $('#side').classList.add('open'),
   toSearch: el => { searchQ = el.dataset.q; $('#topq').value = searchQ; },
   askFromSearch: () => { S.chat.ctx.banco = searchBank; startQuestion(searchQ); },
@@ -3994,9 +3998,9 @@ const topq = $('#topq');
 let tqT;
 topq.addEventListener('input', () => { clearTimeout(tqT); tqT = setTimeout(() => {
   const v = topq.value.trim();
-  if (v.length >= 2) { QR.q = v; salvaQR(); if (currentRoute !== 'inicio') { location.hash = 'inicio'; setTimeout(() => { const i = $('#qrQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 80); } }
+  if (v.length >= 2) { QR.q = v; salvaQR(); if (currentRoute !== 'consulta') { location.hash = 'consulta'; setTimeout(() => { const i = $('#qrQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 80); } }
 }, 180); });
-topq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = topq.value.trim(); if (v) { QR.q = v; salvaQR(); if (currentRoute !== 'inicio') location.hash = 'inicio'; else vInicio(); } } });
+topq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = topq.value.trim(); if (v) { QR.q = v; salvaQR(); if (currentRoute !== 'consulta') location.hash = 'consulta'; else vConsulta(); } } });
 window.addEventListener('hashchange', route);
 
 /* =========================================================
