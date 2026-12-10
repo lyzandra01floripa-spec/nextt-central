@@ -150,6 +150,13 @@ body.is-home .topbar { justify-content: flex-start; }
 .qc-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 13.5px; }
 .qc-kv dt { color: var(--muted); font-weight: 600; }
 .qc-kv dd { margin: 0; overflow-wrap: anywhere; }
+.lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.lk-row { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.lk-row[hidden] { display: none; }
+.lk-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lk-txt b { font-size: 14px; overflow-wrap: anywhere; }
+.lk-txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-bts { display: flex; gap: 6px; flex-shrink: 0; }
 .qc-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .qc-det { margin-top: 8px; }
 .qc-det summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--accent); }
@@ -1638,7 +1645,7 @@ function bindLiveSuggest(input, box, ctxFn = () => ({})) {
    Navegação
    ========================================================= */
 const NAV = [
-  ['inicio', 'Início', 'home'], ['consulta', 'Consulta rápida', 'search'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['biblioteca', 'Biblioteca de roteiros', 'book'], ['bancos', 'Bancos', 'bank'],
+  ['inicio', 'Início', 'home'], ['consulta', 'Consulta rápida', 'search'], ['links', 'Links dos bancos', 'link'], ['assistente', 'Assistente', 'chat'], ['digitacao', 'Ajuda na digitação', 'edit'], ['base', 'Base de conhecimento', 'book'], ['biblioteca', 'Biblioteca de roteiros', 'book'], ['bancos', 'Bancos', 'bank'],
   ['categorias', 'Categorias', 'tag'], ['historico', 'Histórico', 'clock'], ['favoritos', 'Favoritos', 'star'],
 ];
 function tileList() {
@@ -1648,6 +1655,7 @@ function tileList() {
     { id: 'inicio', ic: 'home', t: 'Início', n: 'Tela de boas-vindas' },
     { id: 'assistente', ic: 'chat', img: 'assistente.png', t: 'Assistente', n: 'Perguntar agora', main: true },
     { id: 'consulta', ic: 'search', t: 'Consulta rápida', n: 'Pesquise e ache a regra' },
+    { id: 'links', ic: 'link', t: 'Links dos bancos', n: S.links ? `${linksBancos().length} sistemas · abrir e copiar` : 'Sistemas dos bancos' },
     { id: 'simulador', ic: 'bank', t: 'Simulador de elegibilidade', n: 'Quais bancos portam o contrato' },
     { id: 'matrizes', ic: 'tag', t: 'Matrizes', n: `${matrizes().length} grade${matrizes().length === 1 ? '' : 's'} por banco` },
     { id: 'digitacao', ic: 'edit', t: 'Ajuda na digitação', n: 'Assistente: pergunte, mande print ou arquivo' },
@@ -1692,7 +1700,7 @@ function route() {
   const [head, ...rest] = r.split('-');
   const arg = rest.join('-');
   const V = {
-    inicio: vInicio, consulta: vConsulta, assistente: vAssistente, busca: vBusca, trechos: vTrechos, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
+    inicio: vInicio, consulta: vConsulta, links: vLinks, assistente: vAssistente, busca: vBusca, trechos: vTrechos, base: vBase, adicionar: () => location.replace('#recados'), recados: vRecados, bancos: vBancos, categorias: vCategorias,
     tratativas: vTratativas, digitacao: vDigitacao, simulador: vSimulador, matrizes: vMatrizes, biblioteca: vBiblioteca, historico: vHistorico, favoritos: vFavoritos, catalogo: vCatalogo, acessos: vAcessos, equipe: vEquipe, senha: vSenha,
   };
   if (V[r]) V[r]();
@@ -2715,6 +2723,47 @@ async function ingestSave() {
 }
 
 /* ---------- Bancos ---------- */
+/* =========================================================
+   Links dos bancos (config/links: { links: [{ nome, url }] })
+   ========================================================= */
+const LK = { q: '' };
+const urlSegura = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
+function linksBancos() { return (S.links?.links || []).filter(l => l && l.nome && urlSegura(l.url)).slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { sensitivity: 'base' })); }
+const LINK_BANCO_FIXO = { 'brb 360': 'Banco 360 Consig', 'banco banrisul': 'Bem Promotora', 'a nossa fintech': 'Nossa Fintech' };
+function bancoDoLink(nome) {
+  const n = norm(nome).replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+  if (LINK_BANCO_FIXO[n]) return LINK_BANCO_FIXO[n];
+  const tok = x => norm(x).replace(/\(.*?\)/g, '').trim().replace(/^banco\s+/, '').split(/[^a-z0-9]+/).filter(Boolean)[0] || '';
+  const t = tok(nome);
+  return t ? (bancosConhecidos().find(b => tok(b.nome) === t)?.nome || '') : '';
+}
+const hostDe = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+function linkRowHtml(l) {
+  const host = hostDe(l.url), b = bancoDoLink(l.nome);
+  return `<div class="lk-row" data-n="${esc(norm(l.nome + ' ' + host + ' ' + b))}"><div class="lk-txt"><b>${esc(l.nome)}</b><span class="small muted" title="${esc(l.url)}">${esc(host)}</span></div>
+    <div class="lk-bts"><a class="btn btn-sm btn-primary" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${svg('link', 14)} Abrir</a><button class="btn btn-sm" type="button" data-act="lkCopiar" data-u="${esc(l.url)}" aria-label="Copiar link do ${esc(l.nome)}">${svg('copy', 14)} Copiar</button></div></div>`;
+}
+function filtraLinks() {
+  const q = norm(LK.q).trim(); let n = 0;
+  $$('.lk-row').forEach(r => { const ok = !q || q.split(/\s+/).every(w => r.dataset.n.includes(w)); r.hidden = !ok; if (ok) n++; });
+  const v = $('.lk-vazio'); if (v) v.hidden = n > 0;
+}
+LIVE.links = el => {
+  const ls = linksBancos();
+  el.innerHTML = !S.links ? '<div class="empty">Carregando links…</div>' : ls.length ? `<div class="lk-grid">${ls.map(linkRowHtml).join('')}</div><div class="empty lk-vazio" hidden>Nenhum link encontrado. Tente outro nome.</div>` : '<div class="empty">Nenhum link cadastrado ainda.</div>';
+  filtraLinks();
+};
+function vLinks() {
+  view().innerHTML = `
+    <div class="page-head"><div><div class="eyebrow">Acesso rápido</div><h1>Links dos bancos</h1><p>Sistemas e portais de digitação de cada banco. Abrem em nova aba.</p></div>
+      ${S.isOwner ? `<button class="btn" type="button" data-act="lkEditar">${svg('edit', 16)} Editar links</button>` : ''}</div>
+    <form class="qr-box qr-box-sm" onsubmit="event.preventDefault()" style="margin-bottom:14px">${svg('search', 18)}<input id="lkQ" type="search" enterkeyhint="search" placeholder="Buscar banco (ex.: C6, Daycoval, Quero+)" aria-label="Buscar link de banco" value="${esc(LK.q)}"></form>
+    <div data-live="links"></div>`;
+  LIVE.links($('[data-live="links"]'));
+  $('#lkQ').oninput = e => { LK.q = e.target.value; filtraLinks(); };
+}
+function linksDoBanco(nome) { return linksBancos().filter(l => bancoDoLink(l.nome) === nome); }
+
 function vBancos() {
   const b = bankStats().sort((x, y) => (y.docs + y.trats) - (x.docs + x.trats) || x.nome.localeCompare(y.nome));
   view().innerHTML = `
@@ -2734,6 +2783,7 @@ function vBanco(sl) {
   view().innerHTML = `
     <div class="page-head"><div><div class="eyebrow"><a href="#bancos" style="text-decoration:none">Bancos</a></div><h1>${esc(b.nome)}</h1><p>${b.docs} documentos · ${b.trats} tratativas</p></div>
       <div class="row"><button class="btn btn-primary" type="button" data-act="askBank" data-b="${esc(b.nome)}">${svg('chat', 16)} Perguntar sobre o ${esc(b.nome)}</button>${docsDoRoteiro(b.nome, '').length ? `<button class="btn" type="button" data-act="baixarPdf" data-ids="${esc(docsDoRoteiro(b.nome, '').join(','))}" data-t="${esc('Roteiro ' + b.nome)}">${svg('book', 16)} Baixar roteiro em PDF</button>` : ''}<a class="btn" href="#adicionar" data-act="addForBank" data-b="${esc(b.nome)}">${svg('plus', 16)} Adicionar material</a></div></div>
+    ${(() => { const ls = linksDoBanco(b.nome); return ls.length ? `<section class="panel" style="margin-bottom:14px"><div class="small muted" style="margin-bottom:8px">Sistema do ${esc(b.nome)} (abre em nova aba)</div><div class="row" style="gap:8px;flex-wrap:wrap">${ls.map(l => `<span class="row" style="gap:4px"><a class="btn btn-sm btn-primary" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${svg('link', 14)} ${esc(l.nome)}</a><button class="btn btn-sm" type="button" data-act="lkCopiar" data-u="${esc(l.url)}" aria-label="Copiar link do ${esc(l.nome)}" title="Copiar link">${svg('copy', 14)}</button></span>`).join('')}</div></section>` : ''; })()}
     ${(() => { const ls = docs.filter(([, d]) => d.status !== 'substituido' && d.status !== 'arquivado').flatMap(([, d]) => linksSite(d)); return ls.length ? `<section class="panel" style="margin-bottom:14px"><div class="small muted" style="margin-bottom:8px">Sites de apoio do ${esc(b.nome)} (abrem em nova aba)</div><div class="row" style="gap:8px;flex-wrap:wrap">${botoesSite(ls)}</div></section>` : ''; })()}
     <form class="qr-box qr-box-sm" onsubmit="event.preventDefault()" style="margin-bottom:10px">${svg('search', 18)}<input type="search" enterkeyhint="search" placeholder="Consultar regra do ${esc(b.nome)} (ex.: idade, portabilidade, pendência)" aria-label="Consultar regra do banco"><button class="btn btn-primary btn-sm" type="submit" data-act="qrNoBanco" data-b="${esc(b.nome)}">Consultar</button></form>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:14px"><span class="small muted">Ver regras por convênio:</span>${convs.map(cv => `<button type="button" class="chip chip-btn" data-act="qrNoBanco" data-b="${esc(b.nome)}" data-c="${esc(cv === 'Geral' ? '' : cv)}">${esc(cv)}</button>`).join('')}</div>
@@ -3893,6 +3943,24 @@ function confirmModal(text, okLabel, fn) {
 const ACT = {
   askExample: el => startQuestion(el.textContent),
   focusSearch: () => { closeSide(); const foco = () => { window.scrollTo(0, 0); $('#qrQ')?.focus(); }; if (currentRoute !== 'consulta') { location.hash = 'consulta'; setTimeout(foco, 120); } else foco(); },
+  lkCopiar: async el => { try { await navigator.clipboard.writeText(el.dataset.u || ''); toast('Link copiado'); } catch { toast('Não foi possível copiar nesta visualização.'); } },
+  lkEditar: () => {
+    const txt = (S.links?.links || []).map(l => `${l.nome} - ${l.url}`).join('\n');
+    openModal(`<h2>Editar links dos bancos</h2><p class="small muted" style="margin:0 0 8px">Um link por linha, no formato <b>Nome - endereço</b>. Para tirar um link, apague a linha.</p><textarea id="lkTxt" rows="16" style="width:100%;font-size:13px">${esc(txt)}</textarea><div class="modal-foot"><button class="btn" type="button" data-act="closeModal">Cancelar</button><button class="btn btn-primary" type="button" data-act="lkSalvar">Salvar</button></div>`);
+  },
+  lkSalvar: async () => {
+    const links = [], ruins = [];
+    for (const l of $('#lkTxt').value.split('\n').map(x => x.trim()).filter(Boolean)) {
+      const m = l.match(/^(.+)\s+[-–—]\s+(\S+)$/);
+      let u = m ? m[2] : '';
+      if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+      if (!m || !hostDe(u)) { ruins.push(l); continue; }
+      links.push({ nome: m[1].replace(/\s+/g, ' ').trim(), url: u });
+    }
+    if (ruins.length) { toast('Confira esta linha (use Nome - endereço): ' + ruins[0].slice(0, 60)); return; }
+    closeModal();
+    await write(() => S.db.doc('config/links').set({ links, atualizadoEm: new Date().toISOString().slice(0, 10) }), 'Links atualizados');
+  },
   qrCopiar: async el => { try { await navigator.clipboard.writeText(QR_COPIA[+el.dataset.i] || ''); toast('Regra copiada'); } catch { toast('Não foi possível copiar nesta visualização.'); } },
   qrEx: el => { QR.q = el.dataset.q; QR.cat = ''; salvaQR(); vConsulta(); },
   qrCat: el => { QR.cat = QR.cat === el.dataset.c ? '' : el.dataset.c; salvaQR(); vConsulta(); },
@@ -4022,6 +4090,7 @@ async function init() {
   if (!db) { S.loaded.docs = true; S.noDb = true; dataChanged(); return; }
   const slowT = setTimeout(() => { S.slow = true; dataChanged(); }, 10000);
   db.doc('config/simulador').onSnapshot(s => { S.simRegras = (s.exists && s.data()?.bancos) || {}; }, () => {});
+  db.doc('config/links').onSnapshot(s => { S.links = s.exists ? s.data() : { links: [] }; dataChanged(); }, () => { S.links = { links: [] }; dataChanged(); });
   db.doc('config/catalogo').onSnapshot(s => { if (s.exists) { S.catalog = { ...DEFAULT_CATALOG, ...s.data() }; S.catalogExists = true; } dataChanged(); }, () => {});
   db.collection('docs').onSnapshot(s => { S.docs = new Map(s.docs.map(d => [d.id, d.data()])); if (!s.metadata.fromCache) { S.loaded.docs = true; clearTimeout(slowT); } dataChanged(); }, () => { S.loaded.docs = true; dataChanged(); });
   db.collection('tratativas').onSnapshot(s => { S.trats = new Map(s.docs.map(d => [d.id, d.data()])); S.loaded.trats = true; dataChanged(); }, () => {});
@@ -4058,6 +4127,7 @@ html { zoom: var(--nx-zoom, 1); }
 .a11y-size output { font-weight: 700; min-width: 54px; text-align: center; }
 .a11y-reset { justify-self: start; border: 0; background: none; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 0; font: inherit; font-size: 13px; }
 .a11y-btn:focus-visible, .a11y-pop button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 560px) { .topbar { gap: 8px; padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); } }
 </style>
 <div class="a11y-pop" id="a11yPop" role="dialog" aria-modal="false" aria-labelledby="a11yTit" hidden>
   <h2 id="a11yTit">Aparência</h2>
