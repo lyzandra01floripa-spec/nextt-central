@@ -197,12 +197,12 @@ body { font-size: 16px; }
   <div class="head">
     <div><h1 id="tit">Parceiros</h1><p id="atual">Carregando…</p></div>
   </div>
-  <section class="gerir" id="edBtns" hidden>
-    <div class="gerir-t"><b>Gerenciar parceiros</b><span>Só aparece para quem abriu o link de edição.</span></div>
+  <section class="gerir" id="gerir">
+    <div class="gerir-t"><b>Gerenciar parceiros</b><span>Tudo o que for mudado fica registrado.</span></div>
     <div class="gerir-b">
       <button class="gbox" type="button" data-act="novo"><span class="gic ok">+</span><span><b>Adicionar parceiro</b><small>Cadastrar um parceiro novo</small></span></button>
       <button class="gbox" type="button" data-act="inativar"><span class="gic bad">–</span><span><b>Inativar parceiro</b><small>No Promo, no NEXTT ou nos dois</small></span></button>
-      <button class="lnk" type="button" data-act="importar">Importar planilha</button>
+      <span id="edBtns" hidden><button class="lnk" type="button" data-act="importar">Importar planilha</button></span>
     </div>
   </section>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Atendimento"></nav>
@@ -229,7 +229,7 @@ const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
 async function rpc(nome, body = {}) {
   const r = await fetch(`${URL_SB}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(/sem_permissao/.test(j.message || '') ? 'O link de edição não vale mais.' : 'Não foi possível falar com o servidor. Tente de novo.'); }
+  if (!r.ok) { const j = await r.json().catch(() => ({})); const m = j.message || ''; throw new Error(/sem_permissao/.test(m) ? 'O link de edição não vale mais.' : /nome_invalido/.test(m) ? 'Escreva o nome do parceiro.' : /parceiro_nao_encontrado/.test(m) ? 'Esse parceiro não está mais na lista. Atualize a página.' : 'Não foi possível falar com o servidor. Tente de novo.'); }
   return r.json();
 }
 
@@ -285,7 +285,7 @@ function render() {
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
     <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
     <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p))}${codBox('Cód. NEXTT', p.codNextt, sitN(p))}</div>
-    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${ed ? `<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>` : ''}</div>
+    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}${ed ? `<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button>` : ''}</span>`}</div>
   </article>`).join('')}</div>`;
 }
 
@@ -296,6 +296,9 @@ async function carregar() {
     $('#atual').textContent = S.atualizadoEm ? 'Atualizado em ' + fmtData(S.atualizadoEm) : 'Lista de parceiros da NEXTT';
   } catch (e) { $('#atual').textContent = e.message; }
   render();
+}
+async function carregaQuieto() {
+  try { const d = await rpc('parceiros_lista', {}); if (d && Array.isArray(d.itens)) { S.itens = d.itens; S.abas = d.abas || S.abas; S.atualizadoEm = d.atualizadoEm || S.atualizadoEm; $('#atual').textContent = 'Atualizado em ' + fmtData(S.atualizadoEm); } } catch {}
 }
 async function salvar(itens, msg, abas = S.abas) {
   const data = { itens, abas, atualizadoEm: new Date().toISOString() };
@@ -324,6 +327,7 @@ const fecha = () => { $('#modal').innerHTML = ''; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecha(); });
 function formParceiro(p = {}) {
   const sits = [...new Set(['ATIVO', 'INATIVO', ...S.itens.flatMap(x => [x.situacao, x.situacaoPromo, x.situacaoNextt]).map(x => (x || '').toUpperCase()).filter(Boolean)])];
+  if (!S.chave) sits.splice(0, sits.length, 'ATIVO', 'INATIVO');
   const opts = cur => sits.map(s => `<option ${norm(s) === norm(cur || 'ATIVO') ? 'selected' : ''}>${esc(s)}</option>`).join('');
   abre(`<h2>${p.id ? 'Editar parceiro' : 'Novo parceiro'}</h2>
     <label class="field"><span>Nome do parceiro</span><input id="fNome" value="${esc(p.nome || '')}" required></label>
@@ -335,6 +339,15 @@ function formParceiro(p = {}) {
   $('#fOk').onclick = async () => {
     const nome = $('#fNome').value.trim(); if (!nome) { toast('Escreva o nome do parceiro.'); return; }
     const at = $('#fAt').value.trim(); const novo = { id: p.id || novoId(), atendente: at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Geral', nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: nomeCom($('#fCom').value), situacaoPromo: $('#fSitP').value, situacaoNextt: $('#fSitN').value }; novo.situacao = sitGeral(novo) || $('#fSitP').value;
+    if (!S.chave) {
+      if (p.id) return;
+      const dup = S.itens.find(x => (novo.codPromo && x.codPromo === novo.codPromo) || (novo.codNextt && x.codNextt === novo.codNextt));
+      if (dup && !confirm(`Já existe ${dup.nome} com esse código. Adicionar mesmo assim?`)) return;
+      $('#fOk').disabled = true;
+      try { const r = await rpc('parceiros_adicionar', { p_item: novo }); S.itens = [...S.itens, r]; if (!S.abas.includes(r.atendente)) S.abas = [...S.abas, r.atendente]; await carregaQuieto(); render(); toast('Parceiro incluído'); fecha(); }
+      catch (e) { toast(e.message); $('#fOk').disabled = false; }
+      return;
+    }
     const itens = p.id ? S.itens.map(x => x.id === p.id ? novo : x) : [...S.itens, novo];
     const abasN = S.abas.includes(novo.atendente) ? S.abas : [...S.abas, novo.atendente];
     try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído', abasN); fecha(); } catch (e) { toast(e.message); }
@@ -362,7 +375,7 @@ function mudaSituacao(p, nova) {
     if (k.includes('N')) novo.situacaoNextt = nova;
     if (k === 'G') novo.situacao = nova; else novo.situacao = sitGeral(novo);
     b.disabled = true;
-    try { await salvar(S.itens.map(x => x.id === p.id ? novo : x), `${p.nome}: ${nova === 'INATIVO' ? 'inativado' : 'reativado'}${k === 'P' ? ' no Promo' : k === 'N' ? ' no NEXTT' : ''}`); fecha(); } catch (e) { toast(e.message); b.disabled = false; }
+    try { const r = await rpc('parceiros_situacao', { p_id: p.id, p_sistema: k, p_situacao: nova }); S.itens = S.itens.map(x => x.id === p.id ? r : x); await carregaQuieto(); render(); toast(`${p.nome}: ${nova === 'INATIVO' ? 'inativado' : 'reativado'}${k === 'P' ? ' no Promo' : k === 'N' ? ' no NEXTT' : ''}`); fecha(); } catch (e) { toast(e.message); b.disabled = false; }
   });
 }
 function escolheParaInativar() {
