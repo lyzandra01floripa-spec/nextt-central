@@ -54,6 +54,12 @@ button, input, select { font: inherit; color: inherit; }
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .head h1 { font-size: 26px; }
 .head p { margin: 4px 0 0; color: var(--muted); }
+.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 2px solid var(--line); margin-bottom: 16px; scrollbar-width: thin; }
+.tab { border: 0; background: none; padding: 10px 16px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -2px; border-radius: 8px 8px 0 0; }
+.tab small { font-weight: 500; margin-left: 4px; opacity: .8; }
+.tab:hover { color: var(--ink); background: var(--surface-2); }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); background: var(--surface); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
 .stat b { display: block; font-family: var(--f-display); font-size: 24px; line-height: 1.2; }
@@ -127,12 +133,13 @@ mark { background: #ffe58a; color: #101b36; border-radius: 3px; }
 </div></header>
 <main class="wrap">
   <div class="head">
-    <div><h1>Parceiros por comercial</h1><p id="atual">Carregando…</p></div>
+    <div><h1 id="tit">Parceiros por comercial</h1><p id="atual">Carregando…</p></div>
     <div class="row" id="edBtns" hidden style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-p" type="button" data-act="novo">+ Novo parceiro</button>
       <button class="btn" type="button" data-act="importar">Importar planilha</button>
     </div>
   </div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Atendimento"></nav>
   <div class="stats" id="stats"></div>
   <section class="panel"><div class="lbl">Comercial</div><div class="chips" id="chips"></div></section>
   <div class="tools">
@@ -152,6 +159,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const LS = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
 async function rpc(nome, body = {}) {
   const r = await fetch(`${URL_SB}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -159,16 +167,19 @@ async function rpc(nome, body = {}) {
   return r.json();
 }
 
-const S = { itens: [], atualizadoEm: '', chave: '', com: LS.get('nx_parc_com') || '', ord: 'comercial' };
+const S = { itens: [], abas: [], atualizadoEm: '', chave: '', com: '', ord: 'comercial', aba: new URLSearchParams(location.search).get('aba') || LS.get('nx_parc_aba') || '' };
+const nomeAba = n => { const t = String(n || '').replace(/^\s*at\s+/i, '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : 'Geral'; };
+const abasLista = () => { const ord = S.abas.length ? S.abas : []; const extra = [...new Set(S.itens.map(p => p.atendente || 'Geral'))].filter(a => !ord.includes(a)); return [...ord, ...extra]; };
+const daAba = () => S.aba === '*' ? S.itens : S.itens.filter(p => norm(p.atendente || 'Geral') === norm(S.aba));
 const sitTipo = s => { const n = norm(s); return n.startsWith('ativ') ? 'ativo' : n.startsWith('inativ') ? 'inativo' : n ? 'outro' : ''; };
 const sitTxt = s => { const t = String(s || '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : '—'; };
-const comerciais = () => [...new Set(S.itens.map(p => p.comercial || 'Sem comercial'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const comerciais = (lista = daAba()) => [...new Set(lista.map(p => p.comercial || 'Sem comercial'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const fmtData = d => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('pt-BR') + ' às ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 
 function filtrados() {
   const q = norm($('#q').value), fs = $('#fSit').value;
   const ws = q.split(/\s+/).filter(Boolean);
-  return S.itens.filter(p => (!S.com || (p.comercial || 'Sem comercial') === S.com) && (!fs || sitTipo(p.situacao) === fs)
+  return daAba().filter(p => (!S.com || (p.comercial || 'Sem comercial') === S.com) && (!fs || sitTipo(p.situacao) === fs)
     && (!ws.length || ws.every(w => norm([p.nome, p.codNextt, p.codPromo, p.comercial].join(' ')).includes(w))))
     .sort((a, b) => S.ord === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : S.ord === 'sit' ? sitTipo(a.situacao).localeCompare(sitTipo(b.situacao)) || a.nome.localeCompare(b.nome, 'pt-BR') : (a.comercial || '').localeCompare(b.comercial || '', 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
@@ -183,35 +194,41 @@ function marca(txt) {
   return out + esc(txt.slice(pos));
 }
 function render() {
-  const all = S.com ? S.itens.filter(p => (p.comercial || 'Sem comercial') === S.com) : S.itens;
+  const abas = abasLista();
+  if (S.aba !== '*' && !abas.some(a => norm(a) === norm(S.aba))) S.aba = abas[0] || '*';
+  $('#tabs').hidden = abas.length < 2;
+  $('#tabs').innerHTML = abas.map(a => `<button class="tab" type="button" role="tab" data-aba="${esc(a)}" aria-selected="${norm(a) === norm(S.aba)}">${esc(a)}<small>${S.itens.filter(p => (p.atendente || 'Geral') === a).length}</small></button>`).join('') + (abas.length > 1 ? `<button class="tab" type="button" role="tab" data-aba="*" aria-selected="${S.aba === '*'}">Todas<small>${S.itens.length}</small></button>` : '');
+  $('#tit').textContent = S.aba === '*' || abas.length < 2 ? 'Parceiros por comercial' : `Parceiros de ${abasLista().find(a => norm(a) === norm(S.aba)) || S.aba}`;
+  const base = daAba();
+  const all = S.com ? base.filter(p => (p.comercial || 'Sem comercial') === S.com) : base;
   const n = t => all.filter(p => sitTipo(p.situacao) === t).length;
-  $('#stats').innerHTML = `<div class="stat"><b>${all.length}</b><span>${S.com ? 'parceiros de ' + esc(S.com) : 'parceiros no total'}</span></div><div class="stat ok"><b>${n('ativo')}</b><span>ativo${n('ativo') === 1 ? '' : 's'}</span></div><div class="stat bad"><b>${n('inativo')}</b><span>inativo${n('inativo') === 1 ? '' : 's'}</span></div>${n('outro') ? `<div class="stat warn"><b>${n('outro')}</b><span>${n('outro') === 1 ? 'outra situação' : 'outras situações'}</span></div>` : ''}`;
+  $('#stats').innerHTML = `<div class="stat"><b>${all.length}</b><span>${S.com ? 'parceiros do comercial ' + esc(S.com) : 'parceiros' + (S.aba === '*' || abasLista().length < 2 ? ' no total' : ' nesta aba')}</span></div><div class="stat ok"><b>${n('ativo')}</b><span>ativo${n('ativo') === 1 ? '' : 's'}</span></div><div class="stat bad"><b>${n('inativo')}</b><span>inativo${n('inativo') === 1 ? '' : 's'}</span></div>${n('outro') ? `<div class="stat warn"><b>${n('outro')}</b><span>${n('outro') === 1 ? 'outra situação' : 'outras situações'}</span></div>` : ''}`;
   const cs = comerciais();
   if (S.com && !cs.includes(S.com)) S.com = '';
-  $('#chips').innerHTML = `<button class="chip" type="button" data-com="" aria-pressed="${!S.com}">Todos<small>${S.itens.length}</small></button>` + cs.map(c => { const ps = S.itens.filter(p => (p.comercial || 'Sem comercial') === c); return `<button class="chip" type="button" data-com="${esc(c)}" aria-pressed="${S.com === c}">${esc(c)}<small>${(k => k + (k === 1 ? ' ativo' : ' ativos'))(ps.filter(p => sitTipo(p.situacao) === 'ativo').length)} de ${ps.length}</small></button>`; }).join('');
+  $('#chips').innerHTML = `<button class="chip" type="button" data-com="" aria-pressed="${!S.com}">Todos<small>${base.length}</small></button>` + cs.map(c => { const ps = base.filter(p => (p.comercial || 'Sem comercial') === c); return `<button class="chip" type="button" data-com="${esc(c)}" aria-pressed="${S.com === c}">${esc(c)}<small>${(k => k + (k === 1 ? ' ativo' : ' ativos'))(ps.filter(p => sitTipo(p.situacao) === 'ativo').length)} de ${ps.length}</small></button>`; }).join('');
   const ls = filtrados();
   $('#count').textContent = S.itens.length ? `${ls.length} parceiro${ls.length === 1 ? '' : 's'} na lista` : '';
   if (!S.itens.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro cadastrado ainda.${S.chave ? '<br>Use <b>Importar planilha</b> para trazer a lista.' : ''}</div>`; return; }
-  if (!ls.length) { $('#lista').innerHTML = '<div class="empty">Nenhum parceiro encontrado com essa busca.</div>'; return; }
+  if (!ls.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro encontrado${$('#q').value || $('#fSit').value || S.com ? ' com essa busca' : ' nesta aba'}.</div>`; return; }
   const ed = !!S.chave;
-  $('#lista').innerHTML = `<table><thead><tr><th><button type="button" data-ord="nome">Parceiro</button></th><th>Cód. NEXTT</th><th>Cód. promo</th><th><button type="button" data-ord="comercial">Comercial</button></th><th><button type="button" data-ord="sit">Situação</button></th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${ls.map(p => `<tr>
+  $('#lista').innerHTML = `<table><thead><tr><th><button type="button" data-ord="nome">Parceiro</button></th><th>Cód. NEXTT</th><th>Cód. promo</th>${S.aba === '*' ? '<th>Atendimento</th>' : ''}<th><button type="button" data-ord="comercial">Comercial</button></th><th><button type="button" data-ord="sit">Situação</button></th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${ls.map(p => `<tr>
     <td class="nome">${marca(p.nome)}</td><td class="cod" data-l="Cód. NEXTT">${marca(p.codNextt || '—')}</td><td class="cod" data-l="Cód. promo">${marca(p.codPromo || '—')}</td>
-    <td data-l="Comercial">${esc(p.comercial || '—')}</td><td class="sitc"><span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span></td>
+    ${S.aba === '*' ? `<td data-l="Atendimento">${esc(p.atendente || 'Geral')}</td>` : ''}<td data-l="Comercial">${esc(p.comercial || '—')}</td><td class="sitc"><span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span></td>
     ${ed ? `<td class="acts"><button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
 
 async function carregar() {
   try {
     const d = await rpc('parceiros_lista');
-    S.itens = (d.itens || []).filter(p => p && p.nome); S.atualizadoEm = d.atualizadoEm || '';
+    S.itens = (d.itens || []).filter(p => p && p.nome); S.abas = Array.isArray(d.abas) ? d.abas : []; S.atualizadoEm = d.atualizadoEm || '';
     $('#atual').textContent = S.atualizadoEm ? 'Atualizado em ' + fmtData(S.atualizadoEm) : 'Lista de parceiros da NEXTT';
   } catch (e) { $('#atual').textContent = e.message; }
   render();
 }
-async function salvar(itens, msg) {
-  const data = { itens, atualizadoEm: new Date().toISOString() };
+async function salvar(itens, msg, abas = S.abas) {
+  const data = { itens, abas, atualizadoEm: new Date().toISOString() };
   await rpc('parceiros_salvar', { p_chave: S.chave, p_data: data });
-  S.itens = itens; S.atualizadoEm = data.atualizadoEm; $('#atual').textContent = 'Atualizado em ' + fmtData(S.atualizadoEm);
+  S.itens = itens; S.abas = abas; S.atualizadoEm = data.atualizadoEm; $('#atual').textContent = 'Atualizado em ' + fmtData(S.atualizadoEm);
   render(); toast(msg);
 }
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -238,14 +255,16 @@ function formParceiro(p = {}) {
   abre(`<h2>${p.id ? 'Editar parceiro' : 'Novo parceiro'}</h2>
     <label class="field"><span>Nome do parceiro</span><input id="fNome" value="${esc(p.nome || '')}" required></label>
     <div class="grid2"><label class="field"><span>Cód. NEXTT</span><input id="fNx" value="${esc(p.codNextt || '')}"></label><label class="field"><span>Cód. promo</span><input id="fPr" value="${esc(p.codPromo || '')}"></label></div>
+    <label class="field"><span>Atendimento (aba)</span><input id="fAt" list="dlAt" value="${esc(p.atendente || (S.aba !== '*' ? abasLista().find(a => norm(a) === norm(S.aba)) || '' : ''))}"><datalist id="dlAt">${abasLista().map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
     <div class="grid2"><label class="field"><span>Comercial</span><input id="fCom" list="dlCom" value="${esc(p.comercial || S.com || '')}"><datalist id="dlCom">${comerciais().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
     <label class="field"><span>Situação</span><select id="fSitE">${sits.map(s => `<option ${norm(s) === norm(p.situacao || 'ATIVO') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
     <div class="foot">${p.id ? '<button class="btn btn-bad" type="button" id="fDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fOk">Salvar</button></div>`);
   $('#fOk').onclick = async () => {
     const nome = $('#fNome').value.trim(); if (!nome) { toast('Escreva o nome do parceiro.'); return; }
-    const novo = { id: p.id || novoId(), nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: $('#fCom').value.trim(), situacao: $('#fSitE').value };
+    const at = $('#fAt').value.trim(); const novo = { id: p.id || novoId(), atendente: at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Geral', nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: $('#fCom').value.trim(), situacao: $('#fSitE').value };
     const itens = p.id ? S.itens.map(x => x.id === p.id ? novo : x) : [...S.itens, novo];
-    try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído'); fecha(); } catch (e) { toast(e.message); }
+    const abasN = S.abas.includes(novo.atendente) ? S.abas : [...S.abas, novo.atendente];
+    try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído', abasN); fecha(); } catch (e) { toast(e.message); }
   };
   if (p.id) $('#fDel').onclick = async () => { if (!confirm(`Excluir ${p.nome} da lista?`)) return; try { await salvar(S.itens.filter(x => x.id !== p.id), 'Parceiro excluído'); fecha(); } catch (e) { toast(e.message); } };
 }
@@ -263,19 +282,17 @@ function lerAba(rows) {
 }
 function importar() {
   abre(`<h2>Importar planilha</h2>
-    <p class="note" style="margin-top:0">No Google Planilhas, abra a planilha e clique em <b>Arquivo › Fazer download › Microsoft Excel (.xlsx)</b>. Depois escolha o arquivo aqui. O site lê as colunas COD PROMO, COD NEXTT, NOME, COMERCIAL e SITUAÇÃO.</p>
+    <p class="note" style="margin-top:0">No Google Planilhas, abra a planilha e clique em <b>Arquivo › Fazer download › Microsoft Excel (.xlsx)</b>. Depois escolha o arquivo aqui. Cada aba da planilha (ex.: AT Rainara, at lyza, AT Karol) vira uma aba separada no site. O site lê as colunas COD PROMO, COD NEXTT, NOME, COMERCIAL e SITUAÇÃO.</p>
     <label class="field"><span>Arquivo da planilha (.xlsx ou .csv)</span><input type="file" id="fArq" accept=".xlsx,.xls,.csv"></label>
     <div id="fPrev"></div>
     <div class="foot"><button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fImp" disabled>Substituir a lista</button></div>`);
   let abas = [];
-  const mostra = i => {
-    const a = abas[i]; const n = t => a.itens.filter(p => sitTipo(p.situacao) === t).length;
-    const cs = [...new Set(a.itens.map(p => p.comercial || 'Sem comercial'))];
-    $('#fPrev').innerHTML = `${abas.length > 1 ? `<label class="field"><span>Aba da planilha</span><select id="fAba">${abas.map((x, k) => `<option value="${k}" ${k === i ? 'selected' : ''}>${esc(x.nome)} (${x.itens.length})</option>`).join('')}</select></label>` : ''}
-      <div class="prev"><b>${a.itens.length} parceiros</b> na aba “${esc(a.nome)}”: ${n('ativo')} ativos, ${n('inativo')} inativos${n('outro') ? ', ' + n('outro') + ' em outras situações' : ''}.<br>${cs.length} comerciais: ${esc(cs.join(', '))}.<br>Ex.: ${a.itens.slice(0, 3).map(p => esc(p.nome)).join(' · ')}</div>
+  const mostra = () => {
+    const itens = abas.flatMap(a => a.itens.map(p => ({ ...p, atendente: a.aba })));
+    const nomes = [...new Set(abas.map(a => a.aba))];
+    $('#fPrev').innerHTML = `<div class="prev"><b>${itens.length} parceiros</b> em ${abas.length} aba${abas.length > 1 ? 's' : ''}:<br>${abas.map(a => { const n = t => a.itens.filter(p => sitTipo(p.situacao) === t).length; return `• <b>${esc(a.aba)}</b> (aba “${esc(a.nome)}”): ${pl(a.itens.length, 'parceiro', 'parceiros')}, ${pl(n('ativo'), 'ativo', 'ativos')}, ${pl(n('inativo'), 'inativo', 'inativos')}${n('outro') ? ', ' + pl(n('outro'), 'outra', 'outras') : ''}`; }).join('<br>')}</div>
       ${S.itens.length ? `<p class="note">A lista atual (${S.itens.length} parceiros) será trocada por esta.</p>` : ''}`;
-    $('#fAba') && ($('#fAba').onchange = e => mostra(+e.target.value));
-    $('#fImp').disabled = !a.itens.length; $('#fImp').onclick = async () => { $('#fImp').disabled = true; try { await salvar(a.itens, `${a.itens.length} parceiros importados`); fecha(); } catch (e) { toast(e.message); $('#fImp').disabled = false; } };
+    $('#fImp').disabled = !itens.length; $('#fImp').onclick = async () => { $('#fImp').disabled = true; try { await salvar(itens, `${itens.length} parceiros importados`, nomes); S.aba = nomes[0] || '*'; render(); fecha(); } catch (e) { toast(e.message); $('#fImp').disabled = false; } };
   };
   $('#fArq').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -283,9 +300,9 @@ function importar() {
     try {
       await carregaXlsx();
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', raw: false });
-      abas = wb.SheetNames.map(nome => ({ nome, itens: lerAba(XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: '', raw: false })) })).filter(a => a.itens && a.itens.length);
+      abas = wb.SheetNames.map(nome => ({ nome, aba: nomeAba(nome), itens: lerAba(XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: '', raw: false })) })).filter(a => a.itens && a.itens.length);
       if (!abas.length) { $('#fPrev').innerHTML = '<p class="note" style="color:var(--bad)">Não achei as colunas NOME e COMERCIAL em nenhuma aba deste arquivo.</p>'; return; }
-      mostra(0);
+      mostra();
     } catch (err) { $('#fPrev').innerHTML = `<p class="note" style="color:var(--bad)">${esc(err.message || 'Não consegui ler este arquivo.')}</p>`; }
   };
 }
@@ -293,14 +310,15 @@ function importar() {
 function baixarCsv() {
   const ls = filtrados(); if (!ls.length) { toast('Nada para baixar.'); return; }
   const c = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const txt = '\ufeff' + [['Parceiro', 'Cód. NEXTT', 'Cód. promo', 'Comercial', 'Situação'], ...ls.map(p => [p.nome, p.codNextt, p.codPromo, p.comercial, p.situacao])].map(r => r.map(c).join(';')).join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = `parceiros${S.com ? '-' + norm(S.com).replace(/\W+/g, '-') : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  const txt = '\ufeff' + [['Atendimento', 'Parceiro', 'Cód. NEXTT', 'Cód. promo', 'Comercial', 'Situação'], ...ls.map(p => [p.atendente || 'Geral', p.nome, p.codNextt, p.codPromo, p.comercial, p.situacao])].map(r => r.map(c).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = `parceiros${S.aba && S.aba !== '*' ? '-' + norm(S.aba) : ''}${S.com ? '-' + norm(S.com).replace(/\W+/g, '-') : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-com],[data-act],[data-ord],[data-fecha]'); if (!t) return;
+  const t = e.target.closest('[data-aba],[data-com],[data-act],[data-ord],[data-fecha]'); if (!t) return;
+  if (t.dataset.aba !== undefined) { S.aba = t.dataset.aba; S.com = ''; LS.set('nx_parc_aba', S.aba); const u = new URL(location.href); if (S.aba === '*') u.searchParams.delete('aba'); else u.searchParams.set('aba', norm(S.aba)); history.replaceState(null, '', u.pathname + u.search); render(); return; }
   if (t.dataset.fecha && (t === e.target || t.tagName === 'BUTTON')) { fecha(); return; }
-  if (t.dataset.com !== undefined) { S.com = t.dataset.com; LS.set('nx_parc_com', S.com || null); render(); return; }
+  if (t.dataset.com !== undefined) { S.com = t.dataset.com; render(); return; }
   if (t.dataset.ord) { S.ord = t.dataset.ord; render(); return; }
   const a = t.dataset.act;
   if (a === 'csv') baixarCsv();
