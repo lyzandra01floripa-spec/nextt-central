@@ -299,7 +299,7 @@ function render() {
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
     <div class="pc-top"><div><h3 class="pc-nome">${marca(p.nome)}</h3>${p.obs ? `<p class="pc-obs">${marca(p.obs)}</p>` : ''}</div>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
     <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p), p.id, 'P')}${codBox('Cód. NEXTT', p.codNextt, sitN(p), p.id, 'N')}</div>
-    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' || naInativos() ? `<span>${naInativos() ? 'Atendia' : 'Atendimento'}: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>`}</div>
+    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' || naInativos() ? `<span>${naInativos() ? 'Atendia' : 'Atendimento'}: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="transferir" data-id="${esc(p.id)}">Transferir</button><button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>`}</div>
   </article>`).join('')}</div>`;
 }
 
@@ -396,6 +396,27 @@ function adicionaCodigo(p, sis) {
   $('#acOk').onclick = ok; $('#acCod').onkeydown = e => { if (e.key === 'Enter') ok(); };
 }
 
+/* ---- Transferir para outro atendente ---- */
+function transferir(p) {
+  const atual = p.atendente || 'Geral';
+  const outros = abasLista().filter(a => norm(a) !== norm(atual) && norm(a) !== 'geral');
+  abre(`<h2>Transferir parceiro</h2><p style="margin:0 0 10px"><b>${esc(p.nome)}</b><br><span class="note">Hoje com: ${esc(atual)}</span></p>
+    <div class="opts">${outros.map(a => `<button class="btn" type="button" data-para="${esc(a)}">Transferir para ${esc(a)}</button>`).join('')}</div>
+    <label class="field" style="margin-top:12px"><span>Ou digite outro atendente</span><input id="trOutro" autocomplete="off" maxlength="40" placeholder="Nome do atendente"></label>
+    <div class="foot"><button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="trOk">Transferir</button></div>`);
+  const vai = async (para, b) => {
+    para = para.trim(); if (!para) { toast('Escolha ou digite o atendente.'); return; }
+    if (norm(para) === norm(atual)) { toast(`Esse parceiro já está com ${atual}.`); return; }
+    if (norm(para) === 'inativos') { toast('Para mandar para Inativos, use o botão Inativar.'); return; }
+    if (b) b.disabled = true;
+    try { const r = await rpc('parceiros_transferir', { p_id: p.id, p_atendente: para }); S.itens = S.itens.map(x => x.id === p.id ? r : x); await carregaQuieto(); render(); toast(`${p.nome} transferido para ${r.atendente}`); fecha(); }
+    catch (e) { toast(e.message); if (b) b.disabled = false; }
+  };
+  document.querySelectorAll('#modal [data-para]').forEach(b => b.onclick = () => vai(b.dataset.para, b));
+  $('#trOk').onclick = () => vai($('#trOutro').value, $('#trOk'));
+  $('#trOutro').onkeydown = e => { if (e.key === 'Enter') vai($('#trOutro').value, $('#trOk')); };
+}
+
 /* ---- Inativar / reativar (no Promo, no NEXTT ou nos dois) ---- */
 function mudaSituacao(p, nova) {
   const temP = !!p.codPromo, temN = !!p.codNextt;
@@ -487,6 +508,7 @@ document.addEventListener('click', e => {
   if (a === 'importar') importar();
   if (a === 'editar') formParceiro(S.itens.find(x => x.id === t.dataset.id));
   if (a === 'inativar') escolheParaInativar();
+  if (a === 'transferir') transferir(S.itens.find(x => x.id === t.dataset.id));
   if (a === 'addCod') adicionaCodigo(S.itens.find(x => x.id === t.dataset.id), t.dataset.sis);
   if (a === 'inativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'INATIVO');
   if (a === 'reativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'ATIVO');
