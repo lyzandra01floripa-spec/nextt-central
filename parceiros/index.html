@@ -84,6 +84,23 @@ select { background: var(--surface); border: 1px solid var(--line); border-radiu
 .btn-sm { padding: 5px 10px; font-size: 13px; font-weight: 500; }
 .btn-bad { color: var(--bad); }
 .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gerir { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+.gerir-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
+.gerir-t b { font-family: var(--f-display); font-size: 16px; }
+.gerir-t span { color: var(--muted); font-size: 13px; }
+.gerir-b { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.gbox { display: flex; align-items: center; gap: 12px; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; padding: 12px 16px; cursor: pointer; flex: 1 1 240px; }
+.gbox:hover { border-color: var(--accent); }
+.gbox:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gbox b { display: block; font-size: 15.5px; }
+.gbox small { display: block; color: var(--muted); font-size: 13px; }
+.gic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 700; flex: none; }
+.gic.ok { background: var(--ok-bg); color: var(--ok); } .gic.bad { background: var(--bad-bg); color: var(--bad); }
+.pick { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; margin-top: 8px; }
+.pick button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 12px; cursor: pointer; }
+.pick button:hover { border-color: var(--accent); }
+.pick small { color: var(--muted); }
+.opts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .countrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
 .count { color: var(--muted); font-size: 13.5px; margin: 0; }
 .count b { color: var(--ink); font-weight: 600; }
@@ -107,7 +124,7 @@ select { background: var(--surface); border: 1px solid var(--line); border-radiu
 .pc-cod > span:first-child { margin-bottom: 2px; }
 .pc-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 14.5px; color: var(--muted); }
 .pc-pe b { color: var(--ink); font-weight: 600; }
-.pc-pe .btn { margin-left: auto; }
+.pc-bts { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 400px) { .pc-grid { grid-template-columns: 1fr; } }
 table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -146,6 +163,27 @@ mark { background: #ffe58a; color: #101b36; border-radius: 3px; }
 .note { font-size: 13px; color: var(--muted); }
 .prev { font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg); margin: 10px 0; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 60; box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
+
+/* Fila: um parceiro por linha, letra maior */
+body { font-size: 16px; }
+.wrap, .top-in { max-width: 1280px; }
+@media (max-width: 720px) { .tools select { font-size: 14.5px; padding: 11px 10px; } }
+.head h1 { font-size: 28px; }
+.tab { font-size: 16.5px; padding: 12px 18px; }
+.search input { font-size: 17px; padding: 13px 0; }
+.tools select { font-size: 15.5px; padding: 12px 14px; }
+.count, .lnk { font-size: 15px; }
+.pc-grid { grid-template-columns: 1fr !important; gap: 10px; }
+.pc { display: grid; grid-template-columns: minmax(240px, 1.5fr) minmax(360px, 1.4fr) minmax(170px, .8fr); align-items: center; gap: 12px 22px; padding: 16px 20px; }
+.pc-top { align-items: center; }
+.pc-nome { font-size: 19px; }
+.pc-cod { padding: 10px 14px; }
+.pc-cod > span { font-size: 12.5px; }
+.pc-cod b { font-size: 21px; }
+.pc-cod .sit { font-size: 13.5px; padding: 4px 12px; }
+.pc-pe { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 15.5px; }
+.pc-bts { margin-left: 0; margin-top: 4px; }
+@media (max-width: 1000px) { .pc { grid-template-columns: 1fr; } .pc-pe { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 16px; } .pc-bts { margin-left: auto; margin-top: 0; } }
 </style>
 </head>
 <body>
@@ -158,11 +196,15 @@ mark { background: #ffe58a; color: #101b36; border-radius: 3px; }
 <main class="wrap">
   <div class="head">
     <div><h1 id="tit">Parceiros</h1><p id="atual">Carregando…</p></div>
-    <div class="row" id="edBtns" hidden style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn btn-p" type="button" data-act="novo">+ Novo parceiro</button>
-      <button class="btn" type="button" data-act="importar">Importar planilha</button>
-    </div>
   </div>
+  <section class="gerir" id="edBtns" hidden>
+    <div class="gerir-t"><b>Gerenciar parceiros</b><span>Só aparece para quem abriu o link de edição.</span></div>
+    <div class="gerir-b">
+      <button class="gbox" type="button" data-act="novo"><span class="gic ok">+</span><span><b>Adicionar parceiro</b><small>Cadastrar um parceiro novo</small></span></button>
+      <button class="gbox" type="button" data-act="inativar"><span class="gic bad">–</span><span><b>Inativar parceiro</b><small>No Promo, no NEXTT ou nos dois</small></span></button>
+      <button class="lnk" type="button" data-act="importar">Importar planilha</button>
+    </div>
+  </section>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Atendimento"></nav>
   <div class="tools">
     <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -243,7 +285,7 @@ function render() {
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
     <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
     <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p))}${codBox('Cód. NEXTT', p.codNextt, sitN(p))}</div>
-    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${ed ? `<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button>` : ''}</div>
+    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${ed ? `<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>` : ''}</div>
   </article>`).join('')}</div>`;
 }
 
@@ -298,6 +340,40 @@ function formParceiro(p = {}) {
     try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído', abasN); fecha(); } catch (e) { toast(e.message); }
   };
   if (p.id) $('#fDel').onclick = async () => { if (!confirm(`Excluir ${p.nome} da lista?`)) return; try { await salvar(S.itens.filter(x => x.id !== p.id), 'Parceiro excluído'); fecha(); } catch (e) { toast(e.message); } };
+}
+
+/* ---- Inativar / reativar (no Promo, no NEXTT ou nos dois) ---- */
+function mudaSituacao(p, nova) {
+  const temP = !!p.codPromo, temN = !!p.codNextt;
+  const verbo = nova === 'INATIVO' ? 'Inativar' : 'Reativar';
+  const alvo = x => nova === 'INATIVO' ? sitTipo(x) === 'ativo' : x && sitTipo(x) !== 'ativo';
+  const ops = [];
+  if (temP && alvo(sitP(p))) ops.push(['P', `${verbo} só no Promo (${esc(p.codPromo)})`]);
+  if (temN && alvo(sitN(p))) ops.push(['N', `${verbo} só no NEXTT (${esc(p.codNextt)})`]);
+  if (ops.length === 2) ops.unshift(['PN', `${verbo} nos dois sistemas`]);
+  if (!temP && !temN) ops.push(['G', `${verbo} o parceiro`]);
+  if (!ops.length) { toast(nova === 'INATIVO' ? 'Este parceiro já está inativo.' : 'Este parceiro já está ativo.'); return; }
+  abre(`<h2>${verbo} parceiro</h2><p style="margin:0"><b>${esc(p.nome)}</b><br><span class="note">Promo: ${esc(p.codPromo || '—')} ${p.codPromo ? '(' + esc(sitTxt(sitP(p))) + ')' : ''} · NEXTT: ${esc(p.codNextt || '—')} ${p.codNextt ? '(' + esc(sitTxt(sitN(p))) + ')' : ''}</span></p>
+    <div class="opts">${ops.map(([k, t], i) => `<button class="btn ${i === 0 ? (nova === 'INATIVO' ? 'btn-bad' : 'btn-p') : ''}" type="button" data-op="${k}">${t}</button>`).join('')}</div>
+    <div class="foot"><button class="btn" type="button" data-fecha="1">Cancelar</button></div>`);
+  document.querySelectorAll('#modal [data-op]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.op, novo = { ...p };
+    if (k.includes('P')) novo.situacaoPromo = nova;
+    if (k.includes('N')) novo.situacaoNextt = nova;
+    if (k === 'G') novo.situacao = nova; else novo.situacao = sitGeral(novo);
+    b.disabled = true;
+    try { await salvar(S.itens.map(x => x.id === p.id ? novo : x), `${p.nome}: ${nova === 'INATIVO' ? 'inativado' : 'reativado'}${k === 'P' ? ' no Promo' : k === 'N' ? ' no NEXTT' : ''}`); fecha(); } catch (e) { toast(e.message); b.disabled = false; }
+  });
+}
+function escolheParaInativar() {
+  abre(`<h2>Inativar parceiro</h2><label class="field"><span>Qual parceiro? Digite o nome ou o código</span><input id="pkQ" type="search" autocomplete="off" placeholder="Ex.: Gustavo, 9507"></label><div class="pick" id="pkL"></div><div class="foot"><button class="btn" type="button" data-fecha="1">Cancelar</button></div>`);
+  const lista = () => {
+    const ws = norm($('#pkQ').value).split(/\s+/).filter(Boolean);
+    const ls = S.itens.filter(p => [sitP(p), sitN(p), (!p.codPromo && !p.codNextt) ? p.situacao : ''].some(x => sitTipo(x) === 'ativo') && (!ws.length || ws.every(w => norm([p.nome, p.codNextt, p.codPromo, p.comercial].join(' ')).includes(w)))).slice(0, 30);
+    $('#pkL').innerHTML = ws.length ? (ls.length ? ls.map(p => `<button type="button" data-pk="${esc(p.id)}"><span><b>${esc(p.nome)}</b><br><small>Promo ${esc(p.codPromo || '—')} · NEXTT ${esc(p.codNextt || '—')} · ${esc(p.comercial || '—')} · ${esc(p.atendente || '')}</small></span><span class="sit ativo">Ativo</span></button>`).join('') : '<p class="note">Nenhum parceiro ativo com esse nome ou código.</p>') : '<p class="note">Comece a digitar para achar o parceiro.</p>';
+    document.querySelectorAll('#pkL [data-pk]').forEach(b => b.onclick = () => mudaSituacao(S.itens.find(x => x.id === b.dataset.pk), 'INATIVO'));
+  };
+  $('#pkQ').oninput = lista; lista();
 }
 
 /* ---- Importar planilha (.xlsx ou .csv baixado do Google Planilhas) ---- */
@@ -356,6 +432,9 @@ document.addEventListener('click', e => {
   if (a === 'novo') formParceiro();
   if (a === 'importar') importar();
   if (a === 'editar') formParceiro(S.itens.find(x => x.id === t.dataset.id));
+  if (a === 'inativar') escolheParaInativar();
+  if (a === 'inativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'INATIVO');
+  if (a === 'reativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'ATIVO');
 });
 let qt; $('#q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(render, 120); });
 $('#fSit').onchange = render;
