@@ -189,7 +189,8 @@ body { font-size: 16px; }
 .pc-pe { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 15.5px; }
 .pc-bts { margin-left: 0; margin-top: 4px; }
 @media (max-width: 1000px) { .pc { grid-template-columns: 1fr; } .pc-pe { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 16px; } .pc-bts { margin-left: auto; margin-top: 0; } }
-@media (max-width: 560px) { .tab { padding: 10px 9px; font-size: 15px; } .tab small { margin-left: 3px; } }
+@media (max-width: 560px) { .tabs { flex-wrap: wrap; overflow: visible; } .tab { padding: 10px 9px; font-size: 15px; } .tab small { margin-left: 3px; } }
+.pc-obs { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -259,7 +260,7 @@ function filtrados() {
   const q = norm($('#q').value), fs = $('#fSit').value;
   const ws = q.split(/\s+/).filter(Boolean);
   return daAba().filter(p => (!S.com || (p.comercial || 'Sem comercial') === S.com) && (!fs || sitTipo(sitGeral(p)) === fs)
-    && (!ws.length || ws.every(w => norm([p.nome, p.codNextt, p.codPromo, p.comercial].join(' ')).includes(w))))
+    && (!ws.length || ws.every(w => norm([p.nome, p.codNextt, p.codPromo, p.comercial, p.obs].join(' ')).includes(w))))
     .sort((a, b) => S.ord === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : S.ord === 'sit' ? sitTipo(sitGeral(a)).localeCompare(sitTipo(sitGeral(b))) || a.nome.localeCompare(b.nome, 'pt-BR') : (a.comercial || '').localeCompare(b.comercial || '', 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 function marca(txt) {
@@ -296,7 +297,7 @@ function render() {
   const ed = !!S.chave;
   const codBox = (rot, v, st, id, sis) => `<div class="pc-cod${v ? '' : ' vazio'}"><span>${rot}</span><div class="pc-cod-l">${v ? `<b>${marca(v)}</b><button class="edcod" type="button" data-act="addCod" data-id="${esc(id)}" data-sis="${sis}" title="Trocar código" aria-label="Trocar código ${rot}">✎</button>` : `<button class="addcod" type="button" data-act="addCod" data-id="${esc(id)}" data-sis="${sis}">+ Adicionar código</button>`}${v && st ? `<span class="sit ${sitTipo(st)}">${esc(sitTxt(st))}</span>` : ''}</div></div>`;
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
-    <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
+    <div class="pc-top"><div><h3 class="pc-nome">${marca(p.nome)}</h3>${p.obs ? `<p class="pc-obs">${marca(p.obs)}</p>` : ''}</div>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
     <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p), p.id, 'P')}${codBox('Cód. NEXTT', p.codNextt, sitN(p), p.id, 'N')}</div>
     <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' || naInativos() ? `<span>${naInativos() ? 'Atendia' : 'Atendimento'}: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>`}</div>
   </article>`).join('')}</div>`;
