@@ -289,7 +289,7 @@ function render() {
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
     <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
     <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p), p.id, 'P')}${codBox('Cód. NEXTT', p.codNextt, sitN(p), p.id, 'N')}</div>
-    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}${ed ? `<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button>` : ''}</span>`}</div>
+    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>`}</div>
   </article>`).join('')}</div>`;
 }
 
@@ -331,7 +331,7 @@ const fecha = () => { $('#modal').innerHTML = ''; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecha(); });
 function formParceiro(p = {}) {
   const sits = [...new Set(['ATIVO', 'INATIVO', ...S.itens.flatMap(x => [x.situacao, x.situacaoPromo, x.situacaoNextt]).map(x => (x || '').toUpperCase()).filter(Boolean)])];
-  if (!S.chave) sits.splice(0, sits.length, 'ATIVO', 'INATIVO');
+  if (!S.chave) sits.splice(0, sits.length, ...new Set(['ATIVO', 'INATIVO', ...[p.situacaoPromo || p.situacao, p.situacaoNextt || p.situacao].map(x => (x || '').toUpperCase()).filter(Boolean)]));
   const opts = cur => sits.map(s => `<option ${norm(s) === norm(cur || 'ATIVO') ? 'selected' : ''}>${esc(s)}</option>`).join('');
   abre(`<h2>${p.id ? 'Editar parceiro' : 'Novo parceiro'}</h2>
     <label class="field"><span>Nome do parceiro</span><input id="fNome" value="${esc(p.nome || '')}" required></label>
@@ -339,12 +339,17 @@ function formParceiro(p = {}) {
     <div class="grid2"><label class="field"><span>Cód. NEXTT</span><input id="fNx" value="${esc(p.codNextt || '')}"></label><label class="field"><span>Situação no NEXTT</span><select id="fSitN">${opts(p.situacaoNextt || p.situacao)}</select></label></div>
     <label class="field"><span>Atendimento (aba)</span><input id="fAt" list="dlAt" value="${esc(p.atendente || (S.aba !== '*' ? abasLista().find(a => norm(a) === norm(S.aba)) || '' : ''))}"><datalist id="dlAt">${abasLista().map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
     <label class="field"><span>Comercial</span><input id="fCom" list="dlCom" value="${esc(p.comercial || S.com || '')}"><datalist id="dlCom">${comerciais().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
-    <div class="foot">${p.id ? '<button class="btn btn-bad" type="button" id="fDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fOk">Salvar</button></div>`);
+    <div class="foot">${p.id && S.chave ? '<button class="btn btn-bad" type="button" id="fDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fOk">Salvar</button></div>`);
   $('#fOk').onclick = async () => {
     const nome = $('#fNome').value.trim(); if (!nome) { toast('Escreva o nome do parceiro.'); return; }
     const at = $('#fAt').value.trim(); const novo = { id: p.id || novoId(), atendente: at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Geral', nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: nomeCom($('#fCom').value), situacaoPromo: $('#fSitP').value, situacaoNextt: $('#fSitN').value }; novo.situacao = sitGeral(novo) || $('#fSitP').value;
     if (!S.chave) {
-      if (p.id) return;
+      if (p.id) {
+        $('#fOk').disabled = true;
+        try { const r = await rpc('parceiros_editar', { p_id: p.id, p_item: novo }); S.itens = S.itens.map(x => x.id === p.id ? r : x); await carregaQuieto(); render(); toast('Parceiro atualizado'); fecha(); }
+        catch (e) { toast(e.message); $('#fOk').disabled = false; }
+        return;
+      }
       const dup = S.itens.find(x => (novo.codPromo && x.codPromo === novo.codPromo) || (novo.codNextt && x.codNextt === novo.codNextt));
       if (dup && !confirm(`Já existe ${dup.nome} com esse código. Adicionar mesmo assim?`)) return;
       $('#fOk').disabled = true;
@@ -356,7 +361,7 @@ function formParceiro(p = {}) {
     const abasN = S.abas.includes(novo.atendente) ? S.abas : [...S.abas, novo.atendente];
     try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído', abasN); fecha(); } catch (e) { toast(e.message); }
   };
-  if (p.id) $('#fDel').onclick = async () => { if (!confirm(`Excluir ${p.nome} da lista?`)) return; try { await salvar(S.itens.filter(x => x.id !== p.id), 'Parceiro excluído'); fecha(); } catch (e) { toast(e.message); } };
+  if (p.id && S.chave) $('#fDel').onclick = async () => { if (!confirm(`Excluir ${p.nome} da lista?`)) return; try { await salvar(S.itens.filter(x => x.id !== p.id), 'Parceiro excluído'); fecha(); } catch (e) { toast(e.message); } };
 }
 
 /* ---- Adicionar código que está faltando ---- */
