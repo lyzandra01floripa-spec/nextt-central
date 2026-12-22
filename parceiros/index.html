@@ -119,6 +119,8 @@ select { background: var(--surface); border: 1px solid var(--line); border-radiu
 .pc-cod > span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .pc-cod b { display: block; font-family: var(--f-mono); font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
 .pc-cod.vazio b { color: var(--muted); }
+.addcod { all: unset; cursor: pointer; font-size: 15px; font-weight: 600; color: var(--accent); padding: 4px 0; }
+.addcod:hover { text-decoration: underline; } .addcod:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .pc-cod-l { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .pc-cod .sit { font-size: 12.5px; padding: 3px 10px; }
 .pc-cod > span:first-child { margin-bottom: 2px; }
@@ -229,7 +231,7 @@ const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
 async function rpc(nome, body = {}) {
   const r = await fetch(`${URL_SB}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) { const j = await r.json().catch(() => ({})); const m = j.message || ''; throw new Error(/sem_permissao/.test(m) ? 'O link de edição não vale mais.' : /nome_invalido/.test(m) ? 'Escreva o nome do parceiro.' : /parceiro_nao_encontrado/.test(m) ? 'Esse parceiro não está mais na lista. Atualize a página.' : 'Não foi possível falar com o servidor. Tente de novo.'); }
+  if (!r.ok) { const j = await r.json().catch(() => ({})); const m = j.message || ''; throw new Error(/sem_permissao/.test(m) ? 'O link de edição não vale mais.' : /nome_invalido/.test(m) ? 'Escreva o nome do parceiro.' : /codigo_ja_existe/.test(m) ? 'Esse parceiro já ganhou um código nesse sistema. Atualize a página.' : /codigo_invalido/.test(m) ? 'Escreva o código.' : /parceiro_nao_encontrado/.test(m) ? 'Esse parceiro não está mais na lista. Atualize a página.' : 'Não foi possível falar com o servidor. Tente de novo.'); }
   return r.json();
 }
 
@@ -281,10 +283,10 @@ function render() {
   if (!S.itens.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro cadastrado ainda.${S.chave ? '<br>Use <b>Importar planilha</b> para trazer a lista.' : ''}</div>`; return; }
   if (!ls.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro encontrado${$('#q').value || $('#fSit').value || S.com ? ' com essa busca' : ' nesta aba'}.</div>`; return; }
   const ed = !!S.chave;
-  const codBox = (rot, v, st) => `<div class="pc-cod${v ? '' : ' vazio'}"><span>${rot}</span><div class="pc-cod-l"><b>${v ? marca(v) : '—'}</b>${v && st ? `<span class="sit ${sitTipo(st)}">${esc(sitTxt(st))}</span>` : ''}</div></div>`;
+  const codBox = (rot, v, st, id, sis) => `<div class="pc-cod${v ? '' : ' vazio'}"><span>${rot}</span><div class="pc-cod-l">${v ? `<b>${marca(v)}</b>` : `<button class="addcod" type="button" data-act="addCod" data-id="${esc(id)}" data-sis="${sis}">+ Adicionar código</button>`}${v && st ? `<span class="sit ${sitTipo(st)}">${esc(sitTxt(st))}</span>` : ''}</div></div>`;
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
     <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
-    <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p))}${codBox('Cód. NEXTT', p.codNextt, sitN(p))}</div>
+    <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p), p.id, 'P')}${codBox('Cód. NEXTT', p.codNextt, sitN(p), p.id, 'N')}</div>
     <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}${ed ? `<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button>` : ''}</span>`}</div>
   </article>`).join('')}</div>`;
 }
@@ -353,6 +355,24 @@ function formParceiro(p = {}) {
     try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído', abasN); fecha(); } catch (e) { toast(e.message); }
   };
   if (p.id) $('#fDel').onclick = async () => { if (!confirm(`Excluir ${p.nome} da lista?`)) return; try { await salvar(S.itens.filter(x => x.id !== p.id), 'Parceiro excluído'); fecha(); } catch (e) { toast(e.message); } };
+}
+
+/* ---- Adicionar código que está faltando ---- */
+function adicionaCodigo(p, sis) {
+  const sist = sis === 'P' ? 'Promo' : 'NEXTT';
+  abre(`<h2>Adicionar código ${sist}</h2><p style="margin:0 0 8px"><b>${esc(p.nome)}</b></p>
+    <label class="field"><span>Cód. ${sist}</span><input id="acCod" inputmode="numeric" autocomplete="off" maxlength="40"></label>
+    <div class="foot"><button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="acOk">Salvar</button></div>`);
+  const ok = async () => {
+    const cod = $('#acCod').value.trim(); if (!cod) { toast('Escreva o código.'); return; }
+    const campo = sis === 'P' ? 'codPromo' : 'codNextt';
+    const dup = S.itens.find(x => x.id !== p.id && x[campo] === cod);
+    if (dup && !confirm(`O código ${cod} já está com ${dup.nome}. Salvar mesmo assim?`)) return;
+    $('#acOk').disabled = true;
+    try { const r = await rpc('parceiros_codigo', { p_id: p.id, p_sistema: sis, p_codigo: cod }); S.itens = S.itens.map(x => x.id === p.id ? r : x); await carregaQuieto(); render(); toast(`Código ${sist} adicionado`); fecha(); }
+    catch (e) { toast(e.message); $('#acOk').disabled = false; }
+  };
+  $('#acOk').onclick = ok; $('#acCod').onkeydown = e => { if (e.key === 'Enter') ok(); };
 }
 
 /* ---- Inativar / reativar (no Promo, no NEXTT ou nos dois) ---- */
@@ -446,6 +466,7 @@ document.addEventListener('click', e => {
   if (a === 'importar') importar();
   if (a === 'editar') formParceiro(S.itens.find(x => x.id === t.dataset.id));
   if (a === 'inativar') escolheParaInativar();
+  if (a === 'addCod') adicionaCodigo(S.itens.find(x => x.id === t.dataset.id), t.dataset.sis);
   if (a === 'inativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'INATIVO');
   if (a === 'reativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'ATIVO');
 });
