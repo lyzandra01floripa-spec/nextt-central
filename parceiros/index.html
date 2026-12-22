@@ -101,6 +101,7 @@ select { background: var(--surface); border: 1px solid var(--line); border-radiu
 .pick button:hover { border-color: var(--accent); }
 .pick small { color: var(--muted); }
 .opts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.tab-in { margin-left: auto; }
 .countrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
 .count { color: var(--muted); font-size: 13.5px; margin: 0; }
 .count b { color: var(--ink); font-weight: 600; }
@@ -239,8 +240,11 @@ async function rpc(nome, body = {}) {
 
 const S = { itens: [], abas: [], atualizadoEm: '', chave: '', com: '', ord: 'comercial', aba: new URLSearchParams(location.search).get('aba') || '*' };
 const nomeAba = n => { const t = String(n || '').replace(/^\s*at\s+/i, '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : 'Geral'; };
-const abasLista = () => { const ord = S.abas.length ? S.abas : []; const extra = [...new Set(S.itens.map(p => p.atendente || 'Geral'))].filter(a => !ord.includes(a)); return [...ord, ...extra]; };
-const daAba = () => S.aba === '*' ? S.itens : S.itens.filter(p => norm(p.atendente || 'Geral') === norm(S.aba));
+const ehInAba = a => norm(a) === 'inativos';
+const naInativos = () => ehInAba(S.aba);
+const ehAtivo = p => sitTipo(sitGeral(p)) === 'ativo';
+const abasLista = () => { const ord = (S.abas.length ? S.abas : []).filter(a => !ehInAba(a)); const extra = [...new Set(S.itens.map(p => p.atendente || 'Geral'))].filter(a => !ord.includes(a)); return [...ord, ...extra.filter(a => !ehInAba(a))]; };
+const daAba = () => naInativos() ? S.itens.filter(p => !ehAtivo(p)) : S.aba === '*' ? S.itens.filter(ehAtivo) : S.itens.filter(p => ehAtivo(p) && norm(p.atendente || 'Geral') === norm(S.aba));
 const sitTipo = s => { const n = norm(s); return n.startsWith('ativ') ? 'ativo' : n.startsWith('inativ') ? 'inativo' : n ? 'outro' : ''; };
 const sitTxt = s => { const t = String(s || '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : '—'; };
 const sitP = p => p.codPromo ? (p.situacaoPromo || p.situacao || '') : '';
@@ -268,11 +272,15 @@ function marca(txt) {
   return out + esc(txt.slice(pos));
 }
 function render() {
-  const abas = abasLista().filter(a => S.chave || S.itens.some(p => (p.atendente || 'Geral') === a));
-  if (S.aba !== '*' && !abas.some(a => norm(a) === norm(S.aba))) S.aba = '*';
-  $('#tabs').hidden = abas.length < 2;
-  $('#tabs').innerHTML = (abas.length > 1 ? `<button class="tab" type="button" role="tab" data-aba="*" aria-selected="${S.aba === '*'}">Todos<small>${S.itens.length}</small></button>` : '') + abas.map(a => `<button class="tab" type="button" role="tab" data-aba="${esc(a)}" aria-selected="${norm(a) === norm(S.aba)}">${esc(a)}<small>${S.itens.filter(p => (p.atendente || 'Geral') === a).length}</small></button>`).join('');
-  $('#tit').textContent = S.aba === '*' || abas.length < 2 ? 'Parceiros' : `Parceiros de ${abasLista().find(a => norm(a) === norm(S.aba)) || S.aba}`;
+  const abas = abasLista().filter(a => S.chave || S.itens.some(p => ehAtivo(p) && (p.atendente || 'Geral') === a));
+  const nIn = S.itens.filter(p => !ehAtivo(p)).length;
+  if (S.aba !== '*' && !naInativos() && !abas.some(a => norm(a) === norm(S.aba))) S.aba = '*';
+  $('#tabs').hidden = false;
+  $('#tabs').innerHTML = `<button class="tab" type="button" role="tab" data-aba="*" aria-selected="${S.aba === '*'}">Todos<small>${S.itens.filter(ehAtivo).length}</small></button>`
+    + abas.map(a => `<button class="tab" type="button" role="tab" data-aba="${esc(a)}" aria-selected="${norm(a) === norm(S.aba)}">${esc(a)}<small>${S.itens.filter(p => ehAtivo(p) && (p.atendente || 'Geral') === a).length}</small></button>`).join('')
+    + `<button class="tab tab-in" type="button" role="tab" data-aba="Inativos" aria-selected="${naInativos()}">Inativos<small>${nIn}</small></button>`;
+  $('#tit').textContent = naInativos() ? 'Parceiros inativos' : S.aba === '*' ? 'Parceiros ativos' : `Parceiros de ${abasLista().find(a => norm(a) === norm(S.aba)) || S.aba}`;
+  $('#fSit').hidden = !naInativos(); if (!naInativos()) $('#fSit').value = '';
   const base = daAba();
   const all = S.com ? base.filter(p => (p.comercial || 'Sem comercial') === S.com) : base;
   const n = t => all.filter(p => sitTipo(sitGeral(p)) === t).length;
@@ -281,7 +289,7 @@ function render() {
   $('#fiCom').innerHTML = `<option value="">Todos os comerciais</option>` + cs.map(c => `<option ${S.com === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
   const ls = filtrados();
   const nl = t => ls.filter(p => sitTipo(sitGeral(p)) === t).length;
-  $('#count').innerHTML = S.itens.length ? `<b>${pl(ls.length, 'parceiro', 'parceiros')}</b> · ${pl(nl('ativo'), 'ativo', 'ativos')} · ${pl(nl('inativo'), 'inativo', 'inativos')}${nl('outro') ? ' · ' + pl(nl('outro'), 'transferido/outro', 'transferidos/outros') : ''}` : '';
+  $('#count').innerHTML = S.itens.length ? (naInativos() ? `<b>${pl(ls.length, 'parceiro', 'parceiros')}</b> · ${pl(nl('inativo'), 'inativo', 'inativos')}${nl('outro') ? ' · ' + pl(nl('outro'), 'transferido/outro', 'transferidos/outros') : ''}` : `<b>${pl(ls.length, 'parceiro ativo', 'parceiros ativos')}</b>`) : '';
   if (!S.itens.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro cadastrado ainda.${S.chave ? '<br>Use <b>Importar planilha</b> para trazer a lista.' : ''}</div>`; return; }
   if (!ls.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro encontrado${$('#q').value || $('#fSit').value || S.com ? ' com essa busca' : ' nesta aba'}.</div>`; return; }
   const ed = !!S.chave;
@@ -289,7 +297,7 @@ function render() {
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
     <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
     <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p), p.id, 'P')}${codBox('Cód. NEXTT', p.codNextt, sitN(p), p.id, 'N')}</div>
-    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>`}</div>
+    <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' || naInativos() ? `<span>${naInativos() ? 'Atendia' : 'Atendimento'}: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${`<span class="pc-bts">${[sitP(p), sitN(p)].some(x => sitTipo(x) === 'ativo') ? `<button class="btn btn-sm btn-bad" type="button" data-act="inativarUm" data-id="${esc(p.id)}">Inativar</button>` : ''}${[sitP(p), sitN(p)].some(x => x && sitTipo(x) !== 'ativo') ? `<button class="btn btn-sm" type="button" data-act="reativarUm" data-id="${esc(p.id)}">Reativar</button>` : ''}<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></span>`}</div>
   </article>`).join('')}</div>`;
 }
 
@@ -337,7 +345,7 @@ function formParceiro(p = {}) {
     <label class="field"><span>Nome do parceiro</span><input id="fNome" value="${esc(p.nome || '')}" required></label>
     <div class="grid2"><label class="field"><span>Cód. Promo</span><input id="fPr" value="${esc(p.codPromo || '')}"></label><label class="field"><span>Situação no Promo</span><select id="fSitP">${opts(p.situacaoPromo || p.situacao)}</select></label></div>
     <div class="grid2"><label class="field"><span>Cód. NEXTT</span><input id="fNx" value="${esc(p.codNextt || '')}"></label><label class="field"><span>Situação no NEXTT</span><select id="fSitN">${opts(p.situacaoNextt || p.situacao)}</select></label></div>
-    <label class="field"><span>Atendimento (aba)</span><input id="fAt" list="dlAt" value="${esc(p.atendente || (S.aba !== '*' ? abasLista().find(a => norm(a) === norm(S.aba)) || '' : ''))}"><datalist id="dlAt">${abasLista().map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
+    <label class="field"><span>Atendimento (aba)</span><input id="fAt" list="dlAt" value="${esc(p.atendente || (S.aba !== '*' && !naInativos() ? abasLista().find(a => norm(a) === norm(S.aba)) || '' : ''))}"><datalist id="dlAt">${abasLista().map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
     <label class="field"><span>Comercial</span><input id="fCom" list="dlCom" value="${esc(p.comercial || S.com || '')}"><datalist id="dlCom">${comerciais().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
     <div class="foot">${p.id && S.chave ? '<button class="btn btn-bad" type="button" id="fDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fOk">Salvar</button></div>`);
   $('#fOk').onclick = async () => {
