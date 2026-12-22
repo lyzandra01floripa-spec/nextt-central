@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Parceiros NEXTT</title>
+<link rel="icon" href="../logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<script>try{var t=localStorage.getItem('nx_tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+:root {
+  --bg: #f1f4f9; --surface: #ffffff; --surface-2: #eaeff7; --ink: #101b36; --muted: #56617a; --line: #d8dfeb;
+  --accent: #17306a; --accent-ink: #ffffff; --accent-soft: #e3e9f5; --green: #2e9b57;
+  --ok: #17703f; --ok-bg: #e1f3e8; --warn: #9a5404; --warn-bg: #fcefdc; --bad: #b02a22; --bad-bg: #fbe5e3; --gray-bg: #eceef1;
+  --shadow: 0 12px 32px rgba(20, 28, 38, .14);
+  --f-display: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  --f-ui: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1430; --surface: #121d3d; --surface-2: #18254a; --ink: #e6ebf5; --muted: #9aa6c2; --line: #26345c;
+    --accent: #5cc485; --accent-ink: #062012; --accent-soft: #173350; --green: #5cc485;
+    --ok: #74d39b; --ok-bg: #133022; --warn: #f0b062; --warn-bg: #33250f; --bad: #f29189; --bad-bg: #3b1816; --gray-bg: #222b36;
+    --shadow: 0 12px 32px rgba(0,0,0,.5); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1430; --surface: #121d3d; --surface-2: #18254a; --ink: #e6ebf5; --muted: #9aa6c2; --line: #26345c;
+  --accent: #5cc485; --accent-ink: #062012; --accent-soft: #173350; --green: #5cc485;
+  --ok: #74d39b; --ok-bg: #133022; --warn: #f0b062; --warn-bg: #33250f; --bad: #f29189; --bad-bg: #3b1816; --gray-bg: #222b36;
+  --shadow: 0 12px 32px rgba(0,0,0,.5); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 14.5px; line-height: 1.5; }
+h1, h2 { font-family: var(--f-display); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.top { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+.top-in, .wrap { max-width: 1180px; margin: 0 auto; padding-inline: 16px; }
+.top-in { display: flex; align-items: center; gap: 12px; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.brand img { width: 34px; height: 34px; border-radius: 50%; }
+.brand b { font-family: var(--f-display); font-weight: 800; letter-spacing: .06em; font-size: 17px; }
+.brand b span { color: var(--green); }
+.brand small { display: block; font-size: 10px; letter-spacing: .2em; color: var(--muted); font-weight: 600; margin-top: -3px; }
+.top-sp { flex: 1; }
+.edit-tag { font-size: 12.5px; font-weight: 600; color: var(--warn); background: var(--warn-bg); border-radius: 999px; padding: 4px 10px; }
+.wrap { padding-block: 22px 40px; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.head h1 { font-size: 26px; }
+.head p { margin: 4px 0 0; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.stat b { display: block; font-family: var(--f-display); font-size: 24px; line-height: 1.2; }
+.stat span { color: var(--muted); font-size: 13px; }
+.stat.ok b { color: var(--ok); } .stat.bad b { color: var(--bad); } .stat.warn b { color: var(--warn); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.lbl { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 13.5px; }
+.chip small { color: var(--muted); margin-left: 4px; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip[aria-pressed="true"] small { color: inherit; opacity: .8; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.search { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; }
+.search:focus-within { border-color: var(--accent); }
+.search input { flex: 1; min-width: 0; border: 0; background: none; padding: 11px 0; font-size: 16px; outline: none; }
+.search svg { color: var(--muted); flex: none; }
+select { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 14px; cursor: pointer; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn-p { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn-sm { padding: 5px 10px; font-size: 13px; font-weight: 500; }
+.btn-bad { color: var(--bad); }
+.btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 12px; font-weight: 700; color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+th button { all: unset; cursor: pointer; } th button:focus-visible { outline: 2px solid var(--accent); }
+tr:last-child td { border-bottom: 0; }
+td.cod { font-family: var(--f-mono); font-size: 13.5px; white-space: nowrap; }
+td.nome { font-weight: 600; overflow-wrap: anywhere; }
+.sit { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; background: var(--gray-bg); color: var(--muted); }
+.sit.ativo { background: var(--ok-bg); color: var(--ok); }
+.sit.inativo { background: var(--bad-bg); color: var(--bad); }
+.sit.outro { background: var(--warn-bg); color: var(--warn); }
+.empty { text-align: center; color: var(--muted); padding: 40px 16px; border: 1px dashed var(--line); border-radius: 14px; background: var(--surface); }
+mark { background: #ffe58a; color: #101b36; border-radius: 3px; }
+@media (max-width: 720px) {
+  .head h1 { font-size: 22px; }
+  table, tbody, tr, td { display: block; border: 0; }
+  thead { display: none; }
+  table { background: none; }
+  tr { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; }
+  td { padding: 0; }
+  td.nome { grid-column: 1 / -1; font-size: 15px; }
+  td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); font-family: var(--f-ui); font-size: 12.5px; }
+  td.sitc { grid-row: 1; grid-column: 2; }
+  td.nome { grid-row: 1; grid-column: 1; }
+  td.acts { grid-column: 1 / -1; margin-top: 6px; }
+}
+.overlay { position: fixed; inset: 0; background: rgba(8, 14, 30, .55); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.modal { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px; }
+.modal h2 { font-size: 18px; margin-bottom: 12px; }
+.field { display: block; margin-bottom: 10px; }
+.field span { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.field input, .field select { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--bg); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.note { font-size: 13px; color: var(--muted); }
+.prev { font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg); margin: 10px 0; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 60; box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="./"><img src="../logo.png" alt="" width="34" height="34"><span><b>NEX<span>TT</span></b><small>PARCEIROS</small></span></a>
+  <span class="top-sp"></span>
+  <span class="edit-tag" id="editTag" hidden>Modo edição</span>
+  <button class="btn btn-sm" type="button" id="sairEd" hidden>Sair da edição</button>
+</div></header>
+<main class="wrap">
+  <div class="head">
+    <div><h1>Parceiros por comercial</h1><p id="atual">Carregando…</p></div>
+    <div class="row" id="edBtns" hidden style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-p" type="button" data-act="novo">+ Novo parceiro</button>
+      <button class="btn" type="button" data-act="importar">Importar planilha</button>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <section class="panel"><div class="lbl">Comercial</div><div class="chips" id="chips"></div></section>
+  <div class="tools">
+    <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Buscar parceiro ou código" aria-label="Buscar parceiro ou código" autocomplete="off"></label>
+    <select id="fSit" aria-label="Filtrar por situação"><option value="">Todas as situações</option><option value="ativo">Só ativos</option><option value="inativo">Só inativos</option><option value="outro">Outras (transferido etc.)</option></select>
+    <button class="btn" type="button" data-act="csv">Baixar lista</button>
+  </div>
+  <p class="count" id="count"></p>
+  <div id="lista"><div class="empty">Carregando parceiros…</div></div>
+</main>
+<div id="modal"></div>
+<script>
+(() => {
+const URL_SB = 'https://oyshueqzojxdjjivuccs.supabase.co', KEY = 'sb_publishable_7pbWKAsl42fyU0TUawtQ5A_hHuS5izk';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const LS = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
+async function rpc(nome, body = {}) {
+  const r = await fetch(`${URL_SB}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(/sem_permissao/.test(j.message || '') ? 'O link de edição não vale mais.' : 'Não foi possível falar com o servidor. Tente de novo.'); }
+  return r.json();
+}
+
+const S = { itens: [], atualizadoEm: '', chave: '', com: LS.get('nx_parc_com') || '', ord: 'comercial' };
+const sitTipo = s => { const n = norm(s); return n.startsWith('ativ') ? 'ativo' : n.startsWith('inativ') ? 'inativo' : n ? 'outro' : ''; };
+const sitTxt = s => { const t = String(s || '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : '—'; };
+const comerciais = () => [...new Set(S.itens.map(p => p.comercial || 'Sem comercial'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const fmtData = d => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('pt-BR') + ' às ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+
+function filtrados() {
+  const q = norm($('#q').value), fs = $('#fSit').value;
+  const ws = q.split(/\s+/).filter(Boolean);
+  return S.itens.filter(p => (!S.com || (p.comercial || 'Sem comercial') === S.com) && (!fs || sitTipo(p.situacao) === fs)
+    && (!ws.length || ws.every(w => norm([p.nome, p.codNextt, p.codPromo, p.comercial].join(' ')).includes(w))))
+    .sort((a, b) => S.ord === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : S.ord === 'sit' ? sitTipo(a.situacao).localeCompare(sitTipo(b.situacao)) || a.nome.localeCompare(b.nome, 'pt-BR') : (a.comercial || '').localeCompare(b.comercial || '', 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+function marca(txt) {
+  const ws = norm($('#q').value).split(/\s+/).filter(w => w.length > 1);
+  let h = esc(txt); if (!ws.length) return h;
+  const n = norm(txt); const hits = [];
+  for (const w of ws) { let i = n.indexOf(w); while (i >= 0) { hits.push([i, i + w.length]); i = n.indexOf(w, i + 1); } }
+  if (!hits.length) return h;
+  hits.sort((a, b) => a[0] - b[0]); let out = '', pos = 0;
+  for (const [a, b] of hits) { if (a < pos) continue; out += esc(txt.slice(pos, a)) + '<mark>' + esc(txt.slice(a, b)) + '</mark>'; pos = b; }
+  return out + esc(txt.slice(pos));
+}
+function render() {
+  const all = S.com ? S.itens.filter(p => (p.comercial || 'Sem comercial') === S.com) : S.itens;
+  const n = t => all.filter(p => sitTipo(p.situacao) === t).length;
+  $('#stats').innerHTML = `<div class="stat"><b>${all.length}</b><span>${S.com ? 'parceiros de ' + esc(S.com) : 'parceiros no total'}</span></div><div class="stat ok"><b>${n('ativo')}</b><span>ativo${n('ativo') === 1 ? '' : 's'}</span></div><div class="stat bad"><b>${n('inativo')}</b><span>inativo${n('inativo') === 1 ? '' : 's'}</span></div>${n('outro') ? `<div class="stat warn"><b>${n('outro')}</b><span>${n('outro') === 1 ? 'outra situação' : 'outras situações'}</span></div>` : ''}`;
+  const cs = comerciais();
+  if (S.com && !cs.includes(S.com)) S.com = '';
+  $('#chips').innerHTML = `<button class="chip" type="button" data-com="" aria-pressed="${!S.com}">Todos<small>${S.itens.length}</small></button>` + cs.map(c => { const ps = S.itens.filter(p => (p.comercial || 'Sem comercial') === c); return `<button class="chip" type="button" data-com="${esc(c)}" aria-pressed="${S.com === c}">${esc(c)}<small>${(k => k + (k === 1 ? ' ativo' : ' ativos'))(ps.filter(p => sitTipo(p.situacao) === 'ativo').length)} de ${ps.length}</small></button>`; }).join('');
+  const ls = filtrados();
+  $('#count').textContent = S.itens.length ? `${ls.length} parceiro${ls.length === 1 ? '' : 's'} na lista` : '';
+  if (!S.itens.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro cadastrado ainda.${S.chave ? '<br>Use <b>Importar planilha</b> para trazer a lista.' : ''}</div>`; return; }
+  if (!ls.length) { $('#lista').innerHTML = '<div class="empty">Nenhum parceiro encontrado com essa busca.</div>'; return; }
+  const ed = !!S.chave;
+  $('#lista').innerHTML = `<table><thead><tr><th><button type="button" data-ord="nome">Parceiro</button></th><th>Cód. NEXTT</th><th>Cód. promo</th><th><button type="button" data-ord="comercial">Comercial</button></th><th><button type="button" data-ord="sit">Situação</button></th>${ed ? '<th></th>' : ''}</tr></thead><tbody>${ls.map(p => `<tr>
+    <td class="nome">${marca(p.nome)}</td><td class="cod" data-l="Cód. NEXTT">${marca(p.codNextt || '—')}</td><td class="cod" data-l="Cód. promo">${marca(p.codPromo || '—')}</td>
+    <td data-l="Comercial">${esc(p.comercial || '—')}</td><td class="sitc"><span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span></td>
+    ${ed ? `<td class="acts"><button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button></td>` : ''}</tr>`).join('')}</tbody></table>`;
+}
+
+async function carregar() {
+  try {
+    const d = await rpc('parceiros_lista');
+    S.itens = (d.itens || []).filter(p => p && p.nome); S.atualizadoEm = d.atualizadoEm || '';
+    $('#atual').textContent = S.atualizadoEm ? 'Atualizado em ' + fmtData(S.atualizadoEm) : 'Lista de parceiros da NEXTT';
+  } catch (e) { $('#atual').textContent = e.message; }
+  render();
+}
+async function salvar(itens, msg) {
+  const data = { itens, atualizadoEm: new Date().toISOString() };
+  await rpc('parceiros_salvar', { p_chave: S.chave, p_data: data });
+  S.itens = itens; S.atualizadoEm = data.atualizadoEm; $('#atual').textContent = 'Atualizado em ' + fmtData(S.atualizadoEm);
+  render(); toast(msg);
+}
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ---- Modo edição (link com chave, sem login) ---- */
+async function iniciaEdicao() {
+  const m = location.hash.match(/editar=([a-f0-9]{32,})/i);
+  if (m) { LS.set('nx_parc_chave', m[1]); history.replaceState(null, '', location.pathname + location.search); }
+  const k = LS.get('nx_parc_chave');
+  if (!k) return;
+  try { if (await rpc('parceiros_chave_ok', { p_chave: k })) S.chave = k; else { LS.set('nx_parc_chave', null); toast('Este link de edição não vale mais.'); } } catch {}
+  const ed = !!S.chave;
+  $('#editTag').hidden = $('#sairEd').hidden = !ed; $('#edBtns').hidden = !ed;
+  render();
+}
+$('#sairEd').onclick = () => { LS.set('nx_parc_chave', null); S.chave = ''; $('#editTag').hidden = $('#sairEd').hidden = $('#edBtns').hidden = true; render(); toast('Você saiu do modo edição.'); };
+
+/* ---- Modais ---- */
+const abre = html => { $('#modal').innerHTML = `<div class="overlay" data-fecha="1"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`; $('#modal input, #modal select')?.focus(); };
+const fecha = () => { $('#modal').innerHTML = ''; };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fecha(); });
+function formParceiro(p = {}) {
+  const sits = [...new Set(['ATIVO', 'INATIVO', ...S.itens.map(x => (x.situacao || '').toUpperCase()).filter(Boolean)])];
+  abre(`<h2>${p.id ? 'Editar parceiro' : 'Novo parceiro'}</h2>
+    <label class="field"><span>Nome do parceiro</span><input id="fNome" value="${esc(p.nome || '')}" required></label>
+    <div class="grid2"><label class="field"><span>Cód. NEXTT</span><input id="fNx" value="${esc(p.codNextt || '')}"></label><label class="field"><span>Cód. promo</span><input id="fPr" value="${esc(p.codPromo || '')}"></label></div>
+    <div class="grid2"><label class="field"><span>Comercial</span><input id="fCom" list="dlCom" value="${esc(p.comercial || S.com || '')}"><datalist id="dlCom">${comerciais().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+    <label class="field"><span>Situação</span><select id="fSitE">${sits.map(s => `<option ${norm(s) === norm(p.situacao || 'ATIVO') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
+    <div class="foot">${p.id ? '<button class="btn btn-bad" type="button" id="fDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fOk">Salvar</button></div>`);
+  $('#fOk').onclick = async () => {
+    const nome = $('#fNome').value.trim(); if (!nome) { toast('Escreva o nome do parceiro.'); return; }
+    const novo = { id: p.id || novoId(), nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: $('#fCom').value.trim(), situacao: $('#fSitE').value };
+    const itens = p.id ? S.itens.map(x => x.id === p.id ? novo : x) : [...S.itens, novo];
+    try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído'); fecha(); } catch (e) { toast(e.message); }
+  };
+  if (p.id) $('#fDel').onclick = async () => { if (!confirm(`Excluir ${p.nome} da lista?`)) return; try { await salvar(S.itens.filter(x => x.id !== p.id), 'Parceiro excluído'); fecha(); } catch (e) { toast(e.message); } };
+}
+
+/* ---- Importar planilha (.xlsx ou .csv baixado do Google Planilhas) ---- */
+let xlsxPronto = null;
+const carregaXlsx = () => xlsxPronto || (xlsxPronto = new Promise((ok, err) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xlsxPronto = null; err(new Error('Não consegui abrir o leitor de planilhas. Tente de novo.')); }; document.head.appendChild(s); }));
+const COLS = { codPromo: /^cod\.?\s*promo/, codNextt: /^cod\.?\s*nextt/, nome: /^nome/, comercial: /^comercial/, situacao: /^situa/ };
+function lerAba(rows) {
+  const hi = rows.slice(0, 15).findIndex(r => r.some(c => COLS.nome.test(norm(c))) && r.some(c => COLS.comercial.test(norm(c))));
+  if (hi < 0) return null;
+  const idx = {}; rows[hi].forEach((c, i) => { for (const [k, re] of Object.entries(COLS)) if (idx[k] === undefined && re.test(norm(c))) idx[k] = i; });
+  const limpa = v => { const t = String(v ?? '').trim(); return /^[-–—]$/.test(t) ? '' : t; };
+  return rows.slice(hi + 1).map(r => ({ id: novoId(), nome: limpa(r[idx.nome]).replace(/\s+/g, ' '), codNextt: limpa(r[idx.codNextt]), codPromo: limpa(r[idx.codPromo]), comercial: limpa(r[idx.comercial]), situacao: limpa(r[idx.situacao]).toUpperCase() })).filter(p => p.nome);
+}
+function importar() {
+  abre(`<h2>Importar planilha</h2>
+    <p class="note" style="margin-top:0">No Google Planilhas, abra a planilha e clique em <b>Arquivo › Fazer download › Microsoft Excel (.xlsx)</b>. Depois escolha o arquivo aqui. O site lê as colunas COD PROMO, COD NEXTT, NOME, COMERCIAL e SITUAÇÃO.</p>
+    <label class="field"><span>Arquivo da planilha (.xlsx ou .csv)</span><input type="file" id="fArq" accept=".xlsx,.xls,.csv"></label>
+    <div id="fPrev"></div>
+    <div class="foot"><button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fImp" disabled>Substituir a lista</button></div>`);
+  let abas = [];
+  const mostra = i => {
+    const a = abas[i]; const n = t => a.itens.filter(p => sitTipo(p.situacao) === t).length;
+    const cs = [...new Set(a.itens.map(p => p.comercial || 'Sem comercial'))];
+    $('#fPrev').innerHTML = `${abas.length > 1 ? `<label class="field"><span>Aba da planilha</span><select id="fAba">${abas.map((x, k) => `<option value="${k}" ${k === i ? 'selected' : ''}>${esc(x.nome)} (${x.itens.length})</option>`).join('')}</select></label>` : ''}
+      <div class="prev"><b>${a.itens.length} parceiros</b> na aba “${esc(a.nome)}”: ${n('ativo')} ativos, ${n('inativo')} inativos${n('outro') ? ', ' + n('outro') + ' em outras situações' : ''}.<br>${cs.length} comerciais: ${esc(cs.join(', '))}.<br>Ex.: ${a.itens.slice(0, 3).map(p => esc(p.nome)).join(' · ')}</div>
+      ${S.itens.length ? `<p class="note">A lista atual (${S.itens.length} parceiros) será trocada por esta.</p>` : ''}`;
+    $('#fAba') && ($('#fAba').onchange = e => mostra(+e.target.value));
+    $('#fImp').disabled = !a.itens.length; $('#fImp').onclick = async () => { $('#fImp').disabled = true; try { await salvar(a.itens, `${a.itens.length} parceiros importados`); fecha(); } catch (e) { toast(e.message); $('#fImp').disabled = false; } };
+  };
+  $('#fArq').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    $('#fPrev').innerHTML = '<p class="note">Lendo a planilha…</p>';
+    try {
+      await carregaXlsx();
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', raw: false });
+      abas = wb.SheetNames.map(nome => ({ nome, itens: lerAba(XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: '', raw: false })) })).filter(a => a.itens && a.itens.length);
+      if (!abas.length) { $('#fPrev').innerHTML = '<p class="note" style="color:var(--bad)">Não achei as colunas NOME e COMERCIAL em nenhuma aba deste arquivo.</p>'; return; }
+      mostra(0);
+    } catch (err) { $('#fPrev').innerHTML = `<p class="note" style="color:var(--bad)">${esc(err.message || 'Não consegui ler este arquivo.')}</p>`; }
+  };
+}
+
+function baixarCsv() {
+  const ls = filtrados(); if (!ls.length) { toast('Nada para baixar.'); return; }
+  const c = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const txt = '\ufeff' + [['Parceiro', 'Cód. NEXTT', 'Cód. promo', 'Comercial', 'Situação'], ...ls.map(p => [p.nome, p.codNextt, p.codPromo, p.comercial, p.situacao])].map(r => r.map(c).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = `parceiros${S.com ? '-' + norm(S.com).replace(/\W+/g, '-') : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-com],[data-act],[data-ord],[data-fecha]'); if (!t) return;
+  if (t.dataset.fecha && (t === e.target || t.tagName === 'BUTTON')) { fecha(); return; }
+  if (t.dataset.com !== undefined) { S.com = t.dataset.com; LS.set('nx_parc_com', S.com || null); render(); return; }
+  if (t.dataset.ord) { S.ord = t.dataset.ord; render(); return; }
+  const a = t.dataset.act;
+  if (a === 'csv') baixarCsv();
+  if (a === 'novo') formParceiro();
+  if (a === 'importar') importar();
+  if (a === 'editar') formParceiro(S.itens.find(x => x.id === t.dataset.id));
+});
+let qt; $('#q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(render, 120); });
+$('#fSit').onchange = render;
+carregar().then(iniciaEdicao);
+addEventListener('hashchange', () => { if (/editar=/.test(location.hash)) iniciaEdicao(); });
+setInterval(() => { if (!document.hidden && !$('#modal').innerHTML) carregar(); }, 60000);
+})();
+</script>
+</body>
+</html>
