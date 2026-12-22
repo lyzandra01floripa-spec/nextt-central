@@ -99,9 +99,12 @@ select { background: var(--surface); border: 1px solid var(--line); border-radiu
 .pc .sit { font-size: 13px; padding: 4px 12px; flex: none; }
 .pc-cods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pc-cod { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; min-width: 0; }
-.pc-cod span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.pc-cod > span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .pc-cod b { display: block; font-family: var(--f-mono); font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
 .pc-cod.vazio b { color: var(--muted); }
+.pc-cod-l { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pc-cod .sit { font-size: 12.5px; padding: 3px 10px; }
+.pc-cod > span:first-child { margin-bottom: 2px; }
 .pc-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 14.5px; color: var(--muted); }
 .pc-pe b { color: var(--ink); font-weight: 600; }
 .pc-pe .btn { margin-left: auto; }
@@ -164,7 +167,7 @@ mark { background: #ffe58a; color: #101b36; border-radius: 3px; }
   <div class="tools">
     <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Buscar parceiro ou código" aria-label="Buscar parceiro ou código" autocomplete="off"></label>
-    <select id="fCom" aria-label="Filtrar por comercial"></select>
+    <select id="fiCom" aria-label="Filtrar por comercial"></select>
     <select id="fSit" aria-label="Filtrar por situação"><option value="">Todas as situações</option><option value="ativo">Ativos</option><option value="inativo">Inativos</option><option value="outro">Transferidos e outras</option></select>
   </div>
   <div class="countrow"><p class="count" id="count"></p><button class="lnk" type="button" data-act="csv">Baixar lista</button></div>
@@ -194,15 +197,19 @@ const abasLista = () => { const ord = S.abas.length ? S.abas : []; const extra =
 const daAba = () => S.aba === '*' ? S.itens : S.itens.filter(p => norm(p.atendente || 'Geral') === norm(S.aba));
 const sitTipo = s => { const n = norm(s); return n.startsWith('ativ') ? 'ativo' : n.startsWith('inativ') ? 'inativo' : n ? 'outro' : ''; };
 const sitTxt = s => { const t = String(s || '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : '—'; };
+const sitP = p => p.codPromo ? (p.situacaoPromo || p.situacao || '') : '';
+const sitN = p => p.codNextt ? (p.situacaoNextt || p.situacao || '') : '';
+// Situação geral do parceiro: ativo se estiver ativo em algum dos dois sistemas.
+const sitGeral = p => { const ss = [sitP(p), sitN(p)].filter(Boolean); if (!ss.length) return p.situacao || ''; return ss.find(x => sitTipo(x) === 'ativo') || ss.find(x => sitTipo(x) === 'inativo') || ss[0]; };
 const comerciais = (lista = daAba()) => [...new Set(lista.map(p => p.comercial || 'Sem comercial'))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const fmtData = d => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('pt-BR') + ' às ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 
 function filtrados() {
   const q = norm($('#q').value), fs = $('#fSit').value;
   const ws = q.split(/\s+/).filter(Boolean);
-  return daAba().filter(p => (!S.com || (p.comercial || 'Sem comercial') === S.com) && (!fs || sitTipo(p.situacao) === fs)
+  return daAba().filter(p => (!S.com || (p.comercial || 'Sem comercial') === S.com) && (!fs || sitTipo(sitGeral(p)) === fs)
     && (!ws.length || ws.every(w => norm([p.nome, p.codNextt, p.codPromo, p.comercial].join(' ')).includes(w))))
-    .sort((a, b) => S.ord === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : S.ord === 'sit' ? sitTipo(a.situacao).localeCompare(sitTipo(b.situacao)) || a.nome.localeCompare(b.nome, 'pt-BR') : (a.comercial || '').localeCompare(b.comercial || '', 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
+    .sort((a, b) => S.ord === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : S.ord === 'sit' ? sitTipo(sitGeral(a)).localeCompare(sitTipo(sitGeral(b))) || a.nome.localeCompare(b.nome, 'pt-BR') : (a.comercial || '').localeCompare(b.comercial || '', 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 function marca(txt) {
   const ws = norm($('#q').value).split(/\s+/).filter(w => w.length > 1);
@@ -222,20 +229,20 @@ function render() {
   $('#tit').textContent = S.aba === '*' || abas.length < 2 ? 'Parceiros' : `Parceiros de ${abasLista().find(a => norm(a) === norm(S.aba)) || S.aba}`;
   const base = daAba();
   const all = S.com ? base.filter(p => (p.comercial || 'Sem comercial') === S.com) : base;
-  const n = t => all.filter(p => sitTipo(p.situacao) === t).length;
+  const n = t => all.filter(p => sitTipo(sitGeral(p)) === t).length;
   const cs = comerciais();
   if (S.com && !cs.includes(S.com)) S.com = '';
-  $('#fCom').innerHTML = `<option value="">Todos os comerciais</option>` + cs.map(c => `<option ${S.com === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  $('#fiCom').innerHTML = `<option value="">Todos os comerciais</option>` + cs.map(c => `<option ${S.com === c ? 'selected' : ''}>${esc(c)}</option>`).join('');
   const ls = filtrados();
-  const nl = t => ls.filter(p => sitTipo(p.situacao) === t).length;
+  const nl = t => ls.filter(p => sitTipo(sitGeral(p)) === t).length;
   $('#count').innerHTML = S.itens.length ? `<b>${pl(ls.length, 'parceiro', 'parceiros')}</b> · ${pl(nl('ativo'), 'ativo', 'ativos')} · ${pl(nl('inativo'), 'inativo', 'inativos')}${nl('outro') ? ' · ' + pl(nl('outro'), 'transferido/outro', 'transferidos/outros') : ''}` : '';
   if (!S.itens.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro cadastrado ainda.${S.chave ? '<br>Use <b>Importar planilha</b> para trazer a lista.' : ''}</div>`; return; }
   if (!ls.length) { $('#lista').innerHTML = `<div class="empty">Nenhum parceiro encontrado${$('#q').value || $('#fSit').value || S.com ? ' com essa busca' : ' nesta aba'}.</div>`; return; }
   const ed = !!S.chave;
-  const codBox = (rot, v) => `<div class="pc-cod${v ? '' : ' vazio'}"><span>${rot}</span><b>${v ? marca(v) : '—'}</b></div>`;
+  const codBox = (rot, v, st) => `<div class="pc-cod${v ? '' : ' vazio'}"><span>${rot}</span><div class="pc-cod-l"><b>${v ? marca(v) : '—'}</b>${v && st ? `<span class="sit ${sitTipo(st)}">${esc(sitTxt(st))}</span>` : ''}</div></div>`;
   $('#lista').innerHTML = `<div class="pc-grid">${ls.map(p => `<article class="pc">
-    <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3><span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span></div>
-    <div class="pc-cods">${codBox('Cód. Promo', p.codPromo)}${codBox('Cód. NEXTT', p.codNextt)}</div>
+    <div class="pc-top"><h3 class="pc-nome">${marca(p.nome)}</h3>${!p.codPromo && !p.codNextt && p.situacao ? `<span class="sit ${sitTipo(p.situacao)}">${esc(sitTxt(p.situacao))}</span>` : ''}</div>
+    <div class="pc-cods">${codBox('Cód. Promo', p.codPromo, sitP(p))}${codBox('Cód. NEXTT', p.codNextt, sitN(p))}</div>
     <div class="pc-pe"><span>Comercial: <b>${esc(p.comercial || '—')}</b></span>${S.aba === '*' ? `<span>Atendimento: <b>${esc(p.atendente || 'Geral')}</b></span>` : ''}${ed ? `<button class="btn btn-sm" type="button" data-act="editar" data-id="${esc(p.id)}">Editar</button>` : ''}</div>
   </article>`).join('')}</div>`;
 }
@@ -274,17 +281,18 @@ const abre = html => { $('#modal').innerHTML = `<div class="overlay" data-fecha=
 const fecha = () => { $('#modal').innerHTML = ''; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecha(); });
 function formParceiro(p = {}) {
-  const sits = [...new Set(['ATIVO', 'INATIVO', ...S.itens.map(x => (x.situacao || '').toUpperCase()).filter(Boolean)])];
+  const sits = [...new Set(['ATIVO', 'INATIVO', ...S.itens.flatMap(x => [x.situacao, x.situacaoPromo, x.situacaoNextt]).map(x => (x || '').toUpperCase()).filter(Boolean)])];
+  const opts = cur => sits.map(s => `<option ${norm(s) === norm(cur || 'ATIVO') ? 'selected' : ''}>${esc(s)}</option>`).join('');
   abre(`<h2>${p.id ? 'Editar parceiro' : 'Novo parceiro'}</h2>
     <label class="field"><span>Nome do parceiro</span><input id="fNome" value="${esc(p.nome || '')}" required></label>
-    <div class="grid2"><label class="field"><span>Cód. NEXTT</span><input id="fNx" value="${esc(p.codNextt || '')}"></label><label class="field"><span>Cód. promo</span><input id="fPr" value="${esc(p.codPromo || '')}"></label></div>
+    <div class="grid2"><label class="field"><span>Cód. Promo</span><input id="fPr" value="${esc(p.codPromo || '')}"></label><label class="field"><span>Situação no Promo</span><select id="fSitP">${opts(p.situacaoPromo || p.situacao)}</select></label></div>
+    <div class="grid2"><label class="field"><span>Cód. NEXTT</span><input id="fNx" value="${esc(p.codNextt || '')}"></label><label class="field"><span>Situação no NEXTT</span><select id="fSitN">${opts(p.situacaoNextt || p.situacao)}</select></label></div>
     <label class="field"><span>Atendimento (aba)</span><input id="fAt" list="dlAt" value="${esc(p.atendente || (S.aba !== '*' ? abasLista().find(a => norm(a) === norm(S.aba)) || '' : ''))}"><datalist id="dlAt">${abasLista().map(a => `<option value="${esc(a)}">`).join('')}</datalist></label>
-    <div class="grid2"><label class="field"><span>Comercial</span><input id="fCom" list="dlCom" value="${esc(p.comercial || S.com || '')}"><datalist id="dlCom">${comerciais().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
-    <label class="field"><span>Situação</span><select id="fSitE">${sits.map(s => `<option ${norm(s) === norm(p.situacao || 'ATIVO') ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
+    <label class="field"><span>Comercial</span><input id="fCom" list="dlCom" value="${esc(p.comercial || S.com || '')}"><datalist id="dlCom">${comerciais().map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
     <div class="foot">${p.id ? '<button class="btn btn-bad" type="button" id="fDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fOk">Salvar</button></div>`);
   $('#fOk').onclick = async () => {
     const nome = $('#fNome').value.trim(); if (!nome) { toast('Escreva o nome do parceiro.'); return; }
-    const at = $('#fAt').value.trim(); const novo = { id: p.id || novoId(), atendente: at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Geral', nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: nomeCom($('#fCom').value), situacao: $('#fSitE').value };
+    const at = $('#fAt').value.trim(); const novo = { id: p.id || novoId(), atendente: at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Geral', nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: nomeCom($('#fCom').value), situacaoPromo: $('#fSitP').value, situacaoNextt: $('#fSitN').value }; novo.situacao = sitGeral(novo) || $('#fSitP').value;
     const itens = p.id ? S.itens.map(x => x.id === p.id ? novo : x) : [...S.itens, novo];
     const abasN = S.abas.includes(novo.atendente) ? S.abas : [...S.abas, novo.atendente];
     try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído', abasN); fecha(); } catch (e) { toast(e.message); }
@@ -333,7 +341,7 @@ function importar() {
 function baixarCsv() {
   const ls = filtrados(); if (!ls.length) { toast('Nada para baixar.'); return; }
   const c = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const txt = '\ufeff' + [['Atendimento', 'Parceiro', 'Cód. NEXTT', 'Cód. promo', 'Comercial', 'Situação'], ...ls.map(p => [p.atendente || 'Geral', p.nome, p.codNextt, p.codPromo, p.comercial, p.situacao])].map(r => r.map(c).join(';')).join('\r\n');
+  const txt = '\ufeff' + [['Atendimento', 'Parceiro', 'Cód. Promo', 'Situação Promo', 'Cód. NEXTT', 'Situação NEXTT', 'Comercial'], ...ls.map(p => [p.atendente || 'Geral', p.nome, p.codPromo, sitP(p), p.codNextt, sitN(p), p.comercial])].map(r => r.map(c).join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = `parceiros${S.aba && S.aba !== '*' ? '-' + norm(S.aba) : ''}${S.com ? '-' + norm(S.com).replace(/\W+/g, '-') : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
@@ -351,7 +359,7 @@ document.addEventListener('click', e => {
 });
 let qt; $('#q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(render, 120); });
 $('#fSit').onchange = render;
-$('#fCom').onchange = e => { S.com = e.target.value; render(); };
+$('#fiCom').onchange = e => { S.com = e.target.value; render(); };
 carregar().then(iniciaEdicao);
 addEventListener('hashchange', () => { if (/editar=/.test(location.hash)) iniciaEdicao(); });
 setInterval(() => { if (!document.hidden && !$('#modal').innerHTML) carregar(); }, 60000);
