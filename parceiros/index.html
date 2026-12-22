@@ -159,6 +159,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const LS = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+// Nome do comercial padronizado: "MARIANE" e "mariane" viram "Mariane"; siglas curtas (CMS) ficam como estão.
+const nomeCom = v => String(v || '').trim().split(/\s+/).filter(Boolean).map(w => w.length <= 3 && w === w.toUpperCase() ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
 async function rpc(nome, body = {}) {
@@ -261,7 +263,7 @@ function formParceiro(p = {}) {
     <div class="foot">${p.id ? '<button class="btn btn-bad" type="button" id="fDel" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" type="button" data-fecha="1">Cancelar</button><button class="btn btn-p" type="button" id="fOk">Salvar</button></div>`);
   $('#fOk').onclick = async () => {
     const nome = $('#fNome').value.trim(); if (!nome) { toast('Escreva o nome do parceiro.'); return; }
-    const at = $('#fAt').value.trim(); const novo = { id: p.id || novoId(), atendente: at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Geral', nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: $('#fCom').value.trim(), situacao: $('#fSitE').value };
+    const at = $('#fAt').value.trim(); const novo = { id: p.id || novoId(), atendente: at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Geral', nome, codNextt: $('#fNx').value.trim(), codPromo: $('#fPr').value.trim(), comercial: nomeCom($('#fCom').value), situacao: $('#fSitE').value };
     const itens = p.id ? S.itens.map(x => x.id === p.id ? novo : x) : [...S.itens, novo];
     const abasN = S.abas.includes(novo.atendente) ? S.abas : [...S.abas, novo.atendente];
     try { await salvar(itens, p.id ? 'Parceiro atualizado' : 'Parceiro incluído', abasN); fecha(); } catch (e) { toast(e.message); }
@@ -278,7 +280,7 @@ function lerAba(rows) {
   if (hi < 0) return null;
   const idx = {}; rows[hi].forEach((c, i) => { for (const [k, re] of Object.entries(COLS)) if (idx[k] === undefined && re.test(norm(c))) idx[k] = i; });
   const limpa = v => { const t = String(v ?? '').trim(); return /^[-–—]$/.test(t) ? '' : t; };
-  return rows.slice(hi + 1).map(r => ({ id: novoId(), nome: limpa(r[idx.nome]).replace(/\s+/g, ' '), codNextt: limpa(r[idx.codNextt]), codPromo: limpa(r[idx.codPromo]), comercial: limpa(r[idx.comercial]), situacao: limpa(r[idx.situacao]).toUpperCase() })).filter(p => p.nome);
+  return rows.slice(hi + 1).map(r => ({ id: novoId(), nome: limpa(r[idx.nome]).replace(/\s+/g, ' '), codNextt: limpa(r[idx.codNextt]), codPromo: limpa(r[idx.codPromo]), comercial: nomeCom(limpa(r[idx.comercial])), situacao: limpa(r[idx.situacao]).toUpperCase() })).filter(p => p.nome);
 }
 function importar() {
   abre(`<h2>Importar planilha</h2>
