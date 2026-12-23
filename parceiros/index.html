@@ -209,7 +209,7 @@ body { font-size: 16px; }
   .lados .l1 { top: 20%; left: calc((100vw - 1280px) / 4); transform: translateX(-50%) rotate(-8deg); }
   .lados .l2 { top: 62%; left: calc((100vw - 1280px) / 4); transform: translateX(-40%) rotate(6deg); }
   .lados .l3 { top: 14%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(7deg); }
-  .lados .l4 { aspect-ratio: auto; height: auto; border-radius: 18px; width: clamp(125px, calc((100vw - 1280px) / 2 - 80px), 225px); }
+  .lados .l4 { aspect-ratio: auto; height: auto; border-radius: 18px; width: clamp(100px, calc((100vw - 1280px) / 2 - 130px), 160px); }
   .lados .c1 { top: 9%; left: calc((100vw - 1280px) / 4); transform: translateX(-50%) rotate(-5deg); }
   .lados .c2 { top: 52%; left: calc((100vw - 1280px) / 4); transform: translateX(-45%) rotate(4deg); }
   .lados .c3 { top: 26%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(5deg); }
@@ -217,7 +217,10 @@ body { font-size: 16px; }
   .cafes-pe { display: none !important; }
 }
 .cafes-pe { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 8px; }
-.cafe-pe { width: 210px; max-width: 44vw; height: auto; border-radius: 16px; border: 4px solid var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.3); margin-top: 8px; transform: rotate(-2deg); }
+.cafe-pe { width: 130px; max-width: 30vw; height: auto; border-radius: 16px; border: 4px solid var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.3); margin-top: 8px; transform: rotate(-2deg); }
+.head { align-items: center; }
+.time-foto { width: clamp(170px, 18vw, 240px); height: auto; border-radius: 18px; border: 4px solid var(--surface); box-shadow: 0 10px 28px rgba(0,0,0,.3); transform: rotate(1.5deg); }
+@media (max-width: 720px) { .time-foto { width: 200px; } }
 </style>
 </head>
 <body>
@@ -230,6 +233,7 @@ body { font-size: 16px; }
 <main class="wrap">
   <div class="head">
     <div><h1 id="tit">Parceiros</h1><p id="atual">Carregando…</p></div>
+    <img class="time-foto" src="img/time.jpg" alt="Equipe de atendimento NEXTT comemorando com canecas Pouco café e muito estresse" width="760" height="569">
   </div>
   <section class="gerir" id="gerir">
     <div class="gerir-t"><b>Gerenciar parceiros</b><span>Tudo o que for mudado fica registrado.</span></div>
