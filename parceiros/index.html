@@ -194,6 +194,13 @@ body { font-size: 16px; }
 @media (max-width: 1000px) { .pc { grid-template-columns: 1fr; } .pc-pe { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 16px; } .pc-bts { margin-left: auto; margin-top: 0; } }
 @media (max-width: 560px) { .tabs { flex-wrap: wrap; overflow: visible; } .tab { padding: 10px 9px; font-size: 15px; } .tab small { margin-left: 3px; } }
 .pc-obs { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.equipe { display: flex; align-items: center; }
+.equipe img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.25); margin-left: -14px; background: var(--surface-2); }
+.equipe img:first-child { margin-left: 0; transform: rotate(-6deg); } .equipe img:nth-child(2) { position: relative; z-index: 1; transform: translateY(-6px); } .equipe img:last-child { transform: rotate(6deg); }
+.equipe-pe { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 0 20px; color: var(--muted); font-size: 14px; }
+.equipe-pe p { margin: 0; }
+.equipe-g img { width: 96px; height: 96px; margin-left: -18px; border-width: 4px; }
+@media (max-width: 560px) { .head .equipe img { width: 50px; height: 50px; margin-left: -12px; } .head .equipe img:first-child { margin-left: 0; } .equipe-g img { width: 76px; height: 76px; } }
 </style>
 </head>
 <body>
@@ -206,6 +213,7 @@ body { font-size: 16px; }
 <main class="wrap">
   <div class="head">
     <div><h1 id="tit">Parceiros</h1><p id="atual">Carregando…</p></div>
+    <div class="equipe" aria-hidden="true"><img src="img/equipe1.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe2.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe3.jpg" alt="" width="120" height="120" loading="lazy"></div>
   </div>
   <section class="gerir" id="gerir">
     <div class="gerir-t"><b>Gerenciar parceiros</b><span>Tudo o que for mudado fica registrado.</span></div>
@@ -225,6 +233,7 @@ body { font-size: 16px; }
   </div>
   <div class="countrow"><p class="count" id="count"></p><button class="lnk" type="button" data-act="csv">Baixar lista</button></div>
   <div id="lista"><div class="empty">Carregando parceiros…</div></div>
+  <footer class="equipe-pe"><div class="equipe equipe-g" aria-hidden="true"><img src="img/equipe1.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe2.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe3.jpg" alt="" width="120" height="120" loading="lazy"></div><p>Equipe de atendimento NEXTT</p></footer>
 </main>
 <div id="modal"></div>
 <script>
