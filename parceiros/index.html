@@ -205,7 +205,7 @@ body { font-size: 16px; }
 .lados { display: none; }
 @media (min-width: 1600px) {
   .lados { display: block; }
-  .lados img { position: fixed; z-index: 0; pointer-events: none; width: clamp(115px, calc((100vw - 1280px) / 2 - 90px), 200px); aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 5px solid var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .lados img { position: fixed; z-index: 0; width: clamp(115px, calc((100vw - 1280px) / 2 - 90px), 200px); aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 5px solid var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
   .lados .l1 { top: 20%; left: calc((100vw - 1280px) / 4); transform: translateX(-50%) rotate(-8deg); }
   .lados .l2 { top: 62%; left: calc((100vw - 1280px) / 4); transform: translateX(-40%) rotate(6deg); }
   .lados .l3 { top: 14%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(7deg); }
@@ -221,6 +221,13 @@ body { font-size: 16px; }
 .head { align-items: center; }
 .time-foto { width: clamp(170px, 18vw, 240px); height: auto; border-radius: 18px; border: 4px solid var(--surface); box-shadow: 0 10px 28px rgba(0,0,0,.3); transform: rotate(1.5deg); }
 @media (max-width: 720px) { .time-foto { width: 200px; } }
+.time-foto, .lados img, .cafe-pe { cursor: zoom-in; transition: transform .15s ease, box-shadow .15s ease; }
+.time-foto:hover, .lados img:hover, .cafe-pe:hover { box-shadow: 0 14px 34px rgba(0,0,0,.45); }
+.zoom { position: fixed; inset: 0; z-index: 100; background: rgba(5,10,25,.88); display: flex; align-items: center; justify-content: center; padding: 56px 16px 24px; }
+.zoom img { max-width: min(92vw, 980px); max-height: 86vh; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.5); cursor: zoom-out; }
+.zoom button { position: absolute; border: 0; background: rgba(255,255,255,.14); color: #fff; width: 48px; height: 48px; border-radius: 50%; font-size: 26px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.zoom button:hover { background: rgba(255,255,255,.26); } .zoom button:focus-visible { outline: 2px solid #fff; }
+.zoom .zx { top: 12px; right: 12px; } .zoom .zp { left: 12px; top: 50%; transform: translateY(-50%); } .zoom .zn { right: 12px; top: 50%; transform: translateY(-50%); }
 </style>
 </head>
 <body>
@@ -255,7 +262,7 @@ body { font-size: 16px; }
   <div id="lista"><div class="empty">Carregando parceiros…</div></div>
   <footer class="equipe-pe"><p>Equipe de atendimento NEXTT</p><div class="cafes-pe"><img class="cafe-pe" src="img/cafe.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="276"><img class="cafe-pe" src="img/cafe2.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="280"><img class="cafe-pe" src="img/cafe3.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="285"></div></footer>
 </main>
-<div class="lados" aria-hidden="true"><img class="l4 c1" src="img/cafe.jpg" alt=""><img class="l4 c2" src="img/cafe2.jpg" alt=""><img class="l4 c3" src="img/cafe3.jpg" alt=""></div>
+<div class="lados"><img class="l4 c1" src="img/cafe.jpg" alt=""><img class="l4 c2" src="img/cafe2.jpg" alt=""><img class="l4 c3" src="img/cafe3.jpg" alt=""></div>
 <div id="modal"></div>
 <script>
 (() => {
@@ -600,6 +607,29 @@ $('#fiCom').onchange = e => { S.com = e.target.value; render(); };
 carregar().then(iniciaEdicao);
 addEventListener('hashchange', () => { if (/editar=/.test(location.hash)) iniciaEdicao(); });
 setInterval(() => { if (!document.hidden && !$('#modal').innerHTML) carregar(); }, 60000);
+})();
+
+/* ---- Ver imagem grande ---- */
+(() => {
+  const FOTOS = ['img/time-g.jpg', 'img/cafe-g.jpg', 'img/cafe2-g.jpg', 'img/cafe3-g.jpg'];
+  const grande = src => { const f = src.split('/').pop().replace('.jpg', '-g.jpg'); return FOTOS.find(x => x.endsWith('/' + f)) || src; };
+  let i = 0, el = null;
+  const mostra = () => { el.querySelector('img').src = FOTOS[i]; };
+  const fecha = () => { el?.remove(); el = null; document.removeEventListener('keydown', tecla, true); };
+  const tecla = e => { if (!el) return; if (e.key === 'Escape') { e.stopPropagation(); fecha(); } if (e.key === 'ArrowRight') { i = (i + 1) % FOTOS.length; mostra(); } if (e.key === 'ArrowLeft') { i = (i + FOTOS.length - 1) % FOTOS.length; mostra(); } };
+  const abreZoom = src => {
+    i = Math.max(0, FOTOS.indexOf(grande(src)));
+    el = document.createElement('div'); el.className = 'zoom'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Imagem ampliada');
+    el.innerHTML = '<img alt="Ilustração da equipe NEXTT"><button class="zx" type="button" aria-label="Fechar">×</button><button class="zp" type="button" aria-label="Imagem anterior">‹</button><button class="zn" type="button" aria-label="Próxima imagem">›</button>';
+    el.addEventListener('click', e => { if (e.target.closest('.zp')) { i = (i + FOTOS.length - 1) % FOTOS.length; mostra(); } else if (e.target.closest('.zn')) { i = (i + 1) % FOTOS.length; mostra(); } else fecha(); });
+    document.body.appendChild(el); mostra(); el.querySelector('.zx').focus();
+    document.addEventListener('keydown', tecla, true);
+  };
+  document.querySelectorAll('.time-foto, .lados img, .cafe-pe').forEach(im => {
+    im.setAttribute('tabindex', '0'); im.setAttribute('role', 'button'); if (!im.alt) im.alt = 'Ilustração da equipe NEXTT';
+    im.addEventListener('click', () => abreZoom(im.getAttribute('src')));
+    im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abreZoom(im.getAttribute('src')); } });
+  });
 })();
 </script>
 </body>
