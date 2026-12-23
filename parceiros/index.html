@@ -95,7 +95,10 @@ select { background: var(--surface); border: 1px solid var(--line); border-radiu
 .gbox b { display: block; font-size: 15.5px; }
 .gbox small { display: block; color: var(--muted); font-size: 13px; }
 .gic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 700; flex: none; }
-.gic.ok { background: var(--ok-bg); color: var(--ok); } .gic.bad { background: var(--bad-bg); color: var(--bad); }
+.gic.ok { background: var(--ok-bg); color: var(--ok); } .gic.at { background: var(--surface-2); color: var(--accent); font-size: 18px; }
+.atl { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.atl > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.atl b { font-size: 16px; } .atl small { color: var(--muted); margin-right: auto; } .gic.bad { background: var(--bad-bg); color: var(--bad); }
 .pick { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; margin-top: 8px; }
 .pick button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 12px; cursor: pointer; }
 .pick button:hover { border-color: var(--accent); }
@@ -208,6 +211,7 @@ body { font-size: 16px; }
     <div class="gerir-t"><b>Gerenciar parceiros</b><span>Tudo o que for mudado fica registrado.</span></div>
     <div class="gerir-b">
       <button class="gbox" type="button" data-act="novo"><span class="gic ok">+</span><span><b>Adicionar parceiro</b><small>Cadastrar um parceiro novo</small></span></button>
+      <button class="gbox" type="button" data-act="atendentes"><span class="gic at">✎</span><span><b>Atendentes</b><small>Renomear ou excluir atendente</small></span></button>
       <button class="gbox" type="button" data-act="inativar"><span class="gic bad">–</span><span><b>Inativar parceiro</b><small>No Promo, no NEXTT ou nos dois</small></span></button>
       <span id="edBtns" hidden><button class="lnk" type="button" data-act="importar">Importar planilha</button></span>
     </div>
@@ -236,7 +240,7 @@ const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
 async function rpc(nome, body = {}) {
   const r = await fetch(`${URL_SB}/rest/v1/rpc/${nome}`, { method: 'POST', headers: { apikey: KEY, authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) { const j = await r.json().catch(() => ({})); const m = j.message || ''; throw new Error(/sem_permissao/.test(m) ? 'O link de edição não vale mais.' : /nome_invalido/.test(m) ? 'Escreva o nome do parceiro.' : /codigo_ja_existe/.test(m) ? 'Esse parceiro já ganhou um código nesse sistema. Atualize a página.' : /codigo_invalido/.test(m) ? 'Escreva o código.' : /parceiro_nao_encontrado/.test(m) ? 'Esse parceiro não está mais na lista. Atualize a página.' : 'Não foi possível falar com o servidor. Tente de novo.'); }
+  if (!r.ok) { const j = await r.json().catch(() => ({})); const m = j.message || ''; throw new Error(/sem_permissao/.test(m) ? 'O link de edição não vale mais.' : /nome_invalido/.test(m) ? 'Escreva o nome do parceiro.' : /codigo_ja_existe/.test(m) ? 'Esse parceiro já ganhou um código nesse sistema. Atualize a página.' : /codigo_invalido/.test(m) ? 'Escreva o código.' : /tem_parceiros/.test(m) ? 'Esse atendente ainda tem parceiros. Escolha para quem eles vão.' : /atendente_invalido/.test(m) ? 'Nome de atendente inválido.' : /parceiro_nao_encontrado/.test(m) ? 'Esse parceiro não está mais na lista. Atualize a página.' : 'Não foi possível falar com o servidor. Tente de novo.'); }
   return r.json();
 }
 
@@ -417,6 +421,52 @@ function transferir(p) {
   $('#trOutro').onkeydown = e => { if (e.key === 'Enter') vai($('#trOutro').value, $('#trOk')); };
 }
 
+/* ---- Atendentes: renomear ou excluir ---- */
+function gerirAtendentes() {
+  const conta = a => S.itens.filter(p => norm(p.atendente || 'Geral') === norm(a));
+  const lista = abasLista();
+  abre(`<h2>Atendentes</h2><p class="note" style="margin:0">Renomeie para corrigir um nome, ou exclua um atendente (os parceiros dele vão para quem você escolher).</p>
+    <div class="atl">${lista.map(a => { const ps = conta(a), at = ps.filter(ehAtivo).length; return `<div><b>${esc(a)}</b><small>${pl(at, 'ativo', 'ativos')}${ps.length - at ? ' · ' + pl(ps.length - at, 'inativo', 'inativos') : ''}</small><button class="btn btn-sm" type="button" data-ren="${esc(a)}">Renomear</button><button class="btn btn-sm btn-bad" type="button" data-exc="${esc(a)}">Excluir</button></div>`; }).join('')}</div>
+    <div class="foot"><button class="btn" type="button" data-fecha="1">Fechar</button></div>`);
+  document.querySelectorAll('#modal [data-ren]').forEach(b => b.onclick = () => renomearAtendente(b.dataset.ren));
+  document.querySelectorAll('#modal [data-exc]').forEach(b => b.onclick = () => excluirAtendente(b.dataset.exc, conta(b.dataset.exc).length));
+}
+async function aplicaAtendente(de, para, msg, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await rpc('parceiros_atendente', { p_de: de, p_para: para });
+    await carregaQuieto();
+    if (norm(S.aba) === norm(de)) { S.aba = para || '*'; const u = new URL(location.href); if (S.aba === '*') u.searchParams.delete('aba'); else u.searchParams.set('aba', norm(S.aba)); history.replaceState(null, '', u.pathname + u.search); }
+    render(); toast(msg); gerirAtendentes();
+  } catch (e) { toast(e.message); if (btn) btn.disabled = false; }
+}
+function renomearAtendente(de) {
+  abre(`<h2>Renomear atendente</h2><label class="field"><span>Novo nome para ${esc(de)}</span><input id="rnNome" value="${esc(de)}" maxlength="40" autocomplete="off"></label>
+    <p class="note" style="margin:0">Se já existir um atendente com esse nome, os parceiros dos dois são juntados.</p>
+    <div class="foot"><button class="btn" type="button" id="rnVolta">Voltar</button><button class="btn btn-p" type="button" id="rnOk">Salvar</button></div>`);
+  $('#rnVolta').onclick = gerirAtendentes;
+  const ok = () => {
+    const para = $('#rnNome').value.trim().replace(/\s+/g, ' ');
+    if (para.length < 2) { toast('Escreva o nome do atendente.'); return; }
+    if (norm(para) === 'inativos') { toast('Esse nome é reservado para a aba Inativos.'); return; }
+    if (para === de) { gerirAtendentes(); return; }
+    aplicaAtendente(de, para, `${de} agora se chama ${para.charAt(0).toUpperCase() + para.slice(1)}`, $('#rnOk'));
+  };
+  $('#rnOk').onclick = ok; $('#rnNome').onkeydown = e => { if (e.key === 'Enter') ok(); };
+}
+function excluirAtendente(de, n) {
+  const outros = abasLista().filter(a => norm(a) !== norm(de));
+  if (!n) {
+    if (confirm(`Excluir o atendente ${de}? Ele não tem nenhum parceiro.`)) aplicaAtendente(de, '', `Atendente ${de} excluído`);
+    return;
+  }
+  abre(`<h2>Excluir ${esc(de)}</h2><p style="margin:0 0 8px">${esc(de)} tem <b>${pl(n, 'parceiro', 'parceiros')}</b>. Para quem eles vão?</p>
+    <div class="opts">${outros.map(a => `<button class="btn" type="button" data-dest="${esc(a)}">Passar para ${esc(a)} e excluir ${esc(de)}</button>`).join('')}</div>
+    <div class="foot"><button class="btn" type="button" id="exVolta">Voltar</button></div>`);
+  $('#exVolta').onclick = gerirAtendentes;
+  document.querySelectorAll('#modal [data-dest]').forEach(b => b.onclick = () => aplicaAtendente(de, b.dataset.dest, `${de} excluído: ${pl(n, 'parceiro foi', 'parceiros foram')} para ${b.dataset.dest}`, b));
+}
+
 /* ---- Inativar / reativar (no Promo, no NEXTT ou nos dois) ---- */
 function mudaSituacao(p, nova) {
   const temP = !!p.codPromo, temN = !!p.codNextt;
@@ -509,6 +559,7 @@ document.addEventListener('click', e => {
   if (a === 'editar') formParceiro(S.itens.find(x => x.id === t.dataset.id));
   if (a === 'inativar') escolheParaInativar();
   if (a === 'transferir') transferir(S.itens.find(x => x.id === t.dataset.id));
+  if (a === 'atendentes') gerirAtendentes();
   if (a === 'addCod') adicionaCodigo(S.itens.find(x => x.id === t.dataset.id), t.dataset.sis);
   if (a === 'inativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'INATIVO');
   if (a === 'reativarUm') mudaSituacao(S.itens.find(x => x.id === t.dataset.id), 'ATIVO');
