@@ -209,11 +209,15 @@ body { font-size: 16px; }
   .lados .l1 { top: 20%; left: calc((100vw - 1280px) / 4); transform: translateX(-50%) rotate(-8deg); }
   .lados .l2 { top: 62%; left: calc((100vw - 1280px) / 4); transform: translateX(-40%) rotate(6deg); }
   .lados .l3 { top: 14%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(7deg); }
-  .lados .l4 { top: 22%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(-4deg); aspect-ratio: auto; height: auto; border-radius: 18px; width: clamp(130px, calc((100vw - 1280px) / 2 - 70px), 230px); }
+  .lados .l4 { aspect-ratio: auto; height: auto; border-radius: 18px; width: clamp(125px, calc((100vw - 1280px) / 2 - 80px), 225px); }
+  .lados .c1 { top: 9%; left: calc((100vw - 1280px) / 4); transform: translateX(-50%) rotate(-5deg); }
+  .lados .c2 { top: 52%; left: calc((100vw - 1280px) / 4); transform: translateX(-45%) rotate(4deg); }
+  .lados .c3 { top: 26%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(5deg); }
   .head .equipe { display: none; }
-  .cafe-pe { display: none; }
+  .cafes-pe { display: none !important; }
 }
-.cafe-pe { width: 210px; height: auto; border-radius: 16px; border: 4px solid var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.3); margin-top: 8px; transform: rotate(-2deg); }
+.cafes-pe { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 8px; }
+.cafe-pe { width: 210px; max-width: 44vw; height: auto; border-radius: 16px; border: 4px solid var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.3); margin-top: 8px; transform: rotate(-2deg); }
 </style>
 </head>
 <body>
@@ -245,9 +249,9 @@ body { font-size: 16px; }
   </div>
   <div class="countrow"><p class="count" id="count"></p><button class="lnk" type="button" data-act="csv">Baixar lista</button></div>
   <div id="lista"><div class="empty">Carregando parceiros…</div></div>
-  <footer class="equipe-pe"><p>Equipe de atendimento NEXTT</p><img class="cafe-pe" src="img/cafe.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="276"></footer>
+  <footer class="equipe-pe"><p>Equipe de atendimento NEXTT</p><div class="cafes-pe"><img class="cafe-pe" src="img/cafe.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="276"><img class="cafe-pe" src="img/cafe2.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="280"><img class="cafe-pe" src="img/cafe3.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="285"></div></footer>
 </main>
-<div class="lados" aria-hidden="true"><img class="l4" src="img/cafe.jpg" alt=""></div>
+<div class="lados" aria-hidden="true"><img class="l4 c1" src="img/cafe.jpg" alt=""><img class="l4 c2" src="img/cafe2.jpg" alt=""><img class="l4 c3" src="img/cafe3.jpg" alt=""></div>
 <div id="modal"></div>
 <script>
 (() => {
