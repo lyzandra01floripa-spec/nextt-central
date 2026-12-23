@@ -209,7 +209,7 @@ body { font-size: 16px; }
   .lados .l1 { top: 20%; left: calc((100vw - 1280px) / 4); transform: translateX(-50%) rotate(-8deg); }
   .lados .l2 { top: 62%; left: calc((100vw - 1280px) / 4); transform: translateX(-40%) rotate(6deg); }
   .lados .l3 { top: 14%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(7deg); }
-  .lados .l4 { top: 48%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(-4deg); aspect-ratio: auto; height: auto; border-radius: 18px; width: clamp(130px, calc((100vw - 1280px) / 2 - 70px), 230px); }
+  .lados .l4 { top: 22%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(-4deg); aspect-ratio: auto; height: auto; border-radius: 18px; width: clamp(130px, calc((100vw - 1280px) / 2 - 70px), 230px); }
   .head .equipe { display: none; }
   .cafe-pe { display: none; }
 }
@@ -226,7 +226,6 @@ body { font-size: 16px; }
 <main class="wrap">
   <div class="head">
     <div><h1 id="tit">Parceiros</h1><p id="atual">Carregando…</p></div>
-    <div class="equipe" aria-hidden="true"><img src="img/equipe1.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe2.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe3.jpg" alt="" width="120" height="120" loading="lazy"></div>
   </div>
   <section class="gerir" id="gerir">
     <div class="gerir-t"><b>Gerenciar parceiros</b><span>Tudo o que for mudado fica registrado.</span></div>
@@ -246,9 +245,9 @@ body { font-size: 16px; }
   </div>
   <div class="countrow"><p class="count" id="count"></p><button class="lnk" type="button" data-act="csv">Baixar lista</button></div>
   <div id="lista"><div class="empty">Carregando parceiros…</div></div>
-  <footer class="equipe-pe"><div class="equipe equipe-g" aria-hidden="true"><img src="img/equipe1.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe2.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe3.jpg" alt="" width="120" height="120" loading="lazy"></div><p>Equipe de atendimento NEXTT</p><img class="cafe-pe" src="img/cafe.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="276"></footer>
+  <footer class="equipe-pe"><p>Equipe de atendimento NEXTT</p><img class="cafe-pe" src="img/cafe.jpg" alt="Ilustração: atendente da NEXTT com caneca escrita Pouco café e muito estresse" loading="lazy" width="210" height="276"></footer>
 </main>
-<div class="lados" aria-hidden="true"><img class="l1" src="img/equipe1.jpg" alt=""><img class="l2" src="img/equipe2.jpg" alt=""><img class="l3" src="img/equipe3.jpg" alt=""><img class="l4" src="img/cafe.jpg" alt=""></div>
+<div class="lados" aria-hidden="true"><img class="l4" src="img/cafe.jpg" alt=""></div>
 <div id="modal"></div>
 <script>
 (() => {
