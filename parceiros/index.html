@@ -201,6 +201,16 @@ body { font-size: 16px; }
 .equipe-pe p { margin: 0; }
 .equipe-g img { width: 96px; height: 96px; margin-left: -18px; border-width: 4px; }
 @media (max-width: 560px) { .head .equipe img { width: 50px; height: 50px; margin-left: -12px; } .head .equipe img:first-child { margin-left: 0; } .equipe-g img { width: 76px; height: 76px; } }
+/* Fotos da equipe nas laterais (telas largas), sempre visíveis */
+.lados { display: none; }
+@media (min-width: 1600px) {
+  .lados { display: block; }
+  .lados img { position: fixed; z-index: 0; pointer-events: none; width: clamp(115px, calc((100vw - 1280px) / 2 - 90px), 200px); aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 5px solid var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .lados .l1 { top: 20%; left: calc((100vw - 1280px) / 4); transform: translateX(-50%) rotate(-8deg); }
+  .lados .l2 { top: 62%; left: calc((100vw - 1280px) / 4); transform: translateX(-40%) rotate(6deg); }
+  .lados .l3 { top: 45%; right: calc((100vw - 1280px) / 4); transform: translateX(50%) rotate(7deg); }
+  .head .equipe { display: none; }
+}
 </style>
 </head>
 <body>
@@ -235,6 +245,7 @@ body { font-size: 16px; }
   <div id="lista"><div class="empty">Carregando parceiros…</div></div>
   <footer class="equipe-pe"><div class="equipe equipe-g" aria-hidden="true"><img src="img/equipe1.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe2.jpg" alt="" width="120" height="120" loading="lazy"><img src="img/equipe3.jpg" alt="" width="120" height="120" loading="lazy"></div><p>Equipe de atendimento NEXTT</p></footer>
 </main>
+<div class="lados" aria-hidden="true"><img class="l1" src="img/equipe1.jpg" alt=""><img class="l2" src="img/equipe2.jpg" alt=""><img class="l3" src="img/equipe3.jpg" alt=""></div>
 <div id="modal"></div>
 <script>
 (() => {
